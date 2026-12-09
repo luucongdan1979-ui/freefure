@@ -3,80 +3,102 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bugatti Chiron 3D Circuit</title>
+    <title>Bugatti Chiron & Grand Prix 3D</title>
     <link rel="stylesheet" href="style.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 </head>
 <body>
     <!-- Bảng thi đấu & Chọn xe -->
     <div id="menu-screen" class="screen">
         <div class="board">
-            <h1>🏎️ GRAND PRIX CIRCUIT 3D</h1>
-            <p class="subtitle">3 Vòng đua | Bạn vs 9 Bot | Hàng rào an toàn & Đường Pit</p>
+            <div class="badge">WORLD CIRCUIT CHAMPIONSHIP</div>
+            <h1>BUGATTI CHIRON GRAND PRIX</h1>
+            <p class="subtitle">3 Vòng đua | 1 Tay đua vs 9 Bot AI | Vật lý va chạm hàng rào & Pit Stop</p>
 
             <div class="car-picker">
                 <button type="button" class="car-option active" data-car="chiron-red">
-                    🖤❤️ BUGATTI CHIRON (ĐEN - SỌC ĐỎ)
+                    <span class="car-title">BUGATTI CHIRON PUR SPORT</span>
+                    <span class="car-spec">Đen Carbon - Sọc Đỏ Cam | 1.500 HP</span>
                 </button>
                 <button type="button" class="car-option" data-car="chiron-blue">
-                    💙 BUGATTI CHIRON (XANH - ĐEN)
+                    <span class="car-title">BUGATTI CHIRON SPORT</span>
+                    <span class="car-spec">Xanh Atlantic - Đen | 1.500 HP</span>
                 </button>
             </div>
 
             <div class="controls-info">
-                <p><strong>Lái xe:</strong> ⬆️⬇️⬅️➡️ hoặc <strong>W A S D</strong> (Tốc độ đã cân chỉnh dễ kiểm soát cua)</p>
-                <p><strong>Boost:</strong> Đầy 100% nhấn <strong>SPACE</strong> để tăng tốc ngắn</p>
-                <p><strong>Đường Pit:</strong> Rẽ vào làn Pit bên trong và giữ yên ở ô vàng khi lốp mòn</p>
+                <div class="ctrl-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> hoặc <kbd>⬆️⬇️⬅️➡️</kbd> <span>Tăng ga, phanh lùi & đánh lái (có lực bám đường thực tế)</span></div>
+                <div class="ctrl-row"><kbd>SPACE</kbd> <span>Kích hoạt Nitro Boost khi thanh năng lượng đạt 100%</span></div>
+                <div class="ctrl-row"><kbd>C</kbd> <span>Đổi góc nhìn Camera (Góc đuổi sát xe / Góc xa / Góc mũi xe)</span></div>
+                <div class="ctrl-row"><kbd>PIT</kbd> <span>Rẽ vào làn Pit bên trong đoạn thẳng xuất phát và dừng ở ô vàng để thay lốp</span></div>
             </div>
-            <button id="start-btn" type="button">BẮT ĐẦU ĐUA</button>
+
+            <button id="start-btn" type="button">VÀO ĐƯỜNG ĐUA</button>
         </div>
     </div>
 
-    <!-- Thông báo GET READY -->
-    <div id="get-ready" class="center-banner hidden">GET READY</div>
+    <!-- Đếm ngược xuất phát -->
+    <div id="countdown-banner" class="center-banner hidden">GET READY</div>
 
-    <!-- HUD góc trên -->
+    <!-- HUD Telemetry phía trên -->
     <div id="top-hud" class="hidden">
-        <div class="top-box">XE: <span id="car-name-display">CHIRON</span></div>
-        <div class="top-box">VÒNG: <span id="lap-display">1/3</span></div>
-        <div class="top-box">HẠNG: <span id="pos-display">10/10</span></div>
-        <div class="top-box">
-            LỐP:
-            <div class="mini-bar"><div id="tire-bar" class="tire-fill"></div></div>
+        <div class="hud-group">
+            <div class="telemetry-card">
+                <span class="label">VỊ TRÍ</span>
+                <span id="pos-display" class="value highlight">10<small>/10</small></span>
+            </div>
+            <div class="telemetry-card">
+                <span class="label">VÒNG ĐUA</span>
+                <span id="lap-display" class="value">1<small>/3</small></span>
+            </div>
+            <div class="telemetry-card">
+                <span class="label">THỜI GIAN</span>
+                <span id="time-display" class="value">00:00.0</span>
+            </div>
         </div>
-        <div class="top-box">
-            BOOST:
-            <div class="mini-bar"><div id="boost-bar" class="boost-fill"></div></div>
+
+        <div class="hud-group">
+            <div class="telemetry-card bar-card">
+                <div class="bar-header"><span>ĐỘ BỀN LỐP</span><span id="tire-pct">100%</span></div>
+                <div class="progress-track"><div id="tire-bar" class="progress-fill tire"></div></div>
+            </div>
+            <div class="telemetry-card bar-card">
+                <div class="bar-header"><span>NITRO BOOST (SPACE)</span><span id="boost-pct">0%</span></div>
+                <div class="progress-track"><div id="boost-bar" class="progress-fill boost"></div></div>
+            </div>
         </div>
     </div>
 
-    <!-- Đồng hồ Gear & KMH kiểu vòng tròn -->
+    <!-- Cụm đồng hồ tốc độ & vòng tua trung tâm -->
     <div id="speed-gauge" class="hidden">
         <div class="gauge-ring">
             <div id="rpm-arc" class="rpm-arc"></div>
             <div class="gauge-inner">
                 <div class="gear-label">GEAR</div>
-                <div id="gear-val" class="gear-val">1</div>
+                <div id="gear-val" class="gear-val">N</div>
                 <div class="assists">
-                    <span>ESP</span>
-                    <span>ABS</span>
-                    <span>TCS</span>
+                    <span id="ind-esp" class="active">ESP</span>
+                    <span id="ind-abs">ABS</span>
+                    <span id="ind-tcs" class="active">TCS</span>
                 </div>
-                <div class="kmh-label">KMH</div>
+                <div class="kmh-label">KM/H</div>
                 <div id="kmh-val" class="kmh-val">0</div>
             </div>
         </div>
     </div>
 
-    <div id="pit-alert" class="alert hidden">⚠️ LỐP MÒN! VÀO ĐƯỜNG PIT THAY LỐP!</div>
-    <div id="pit-status" class="alert pit-ok hidden">🔧 ĐANG THAY LỐP... GIỮ YÊN!</div>
+    <div id="pit-alert" class="alert hidden">⚠️ LỐP ĐÃ MÒN! RẼ VÀO ĐƯỜNG PIT ĐỂ THAY LỐP MỚI</div>
+    <div id="pit-status" class="alert pit-ok hidden">🔧 ĐỘI KỸ THUẬT ĐANG THAY LỐP... GIỮ PHANH!</div>
 
-    <!-- Kết quả -->
+    <!-- Bảng tổng kết -->
     <div id="result-screen" class="screen hidden">
         <div class="board">
-            <h1>🏆 KẾT THÚC CHẶNG ĐUA</h1>
-            <p id="result-rank">Vị trí của bạn: #1 / 10</p>
-            <button type="button" onclick="location.reload()">ĐUA LẠI</button>
+            <div class="badge">RACE FINISHED</div>
+            <h1>🏁 KẾT QUẢ CHẶNG ĐUA</h1>
+            <p id="result-rank" class="result-main">Vị trí chung cuộc: #1 / 10</p>
+            <p id="result-time" class="subtitle">Tổng thời gian: 01:24.5</p>
+            <button type="button" onclick="location.reload()">ĐUA LẠI CHẶNG MỚI</button>
         </div>
     </div>
 
