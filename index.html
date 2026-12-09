@@ -1,1 +1,54 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1 Top-Down Racing</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Màn hình Bảng Thi Đấu (Menu) -->
+    <div id="menu-screen" class="screen">
+        <div class="board">
+            <h1>🏆 GIẢI ĐUA F1 GRAND PRIX</h1>
+            <p>Thể thức: 3 Vòng đua | 10 Tay đua (1 Người chơi vs 9 Bot)</p>
+            <div class="controls-info">
+                <p><strong>Điều khiển:</strong> ⬆️⬇️⬅️➡️ hoặc <strong>W A S D</strong> để lái</p>
+                <p><strong>Tăng tốc (Boost):</strong> Nhấn <strong>SPACE (Cách)</strong> khi thanh Boost đầy 100%</p>
+                <p><strong>Đường Pit (Thay lốp):</strong> Chạy vào làn đường màu vàng bên trong đường đua và giảm tốc khi lốp mòn</p>
+            </div>
+            <button id="start-btn">BẮT ĐẦU THI ĐẤU</button>
+        </div>
+    </div>
 
+    <!-- Màn hình Đua Xe -->
+    <div id="game-screen" class="screen hidden">
+        <div id="hud">
+            <div class="hud-box">Vòng: <span id="lap-display">1/3</span></div>
+            <div class="hud-box">Hạng: <span id="pos-display">1/10</span></div>
+            <div class="hud-box">
+                Tình trạng lốp:
+                <div class="bar-bg"><div id="tire-bar" class="bar-fill tire"></div></div>
+            </div>
+            <div class="hud-box">
+                Boost (SPACE):
+                <div class="bar-bg"><div id="boost-bar" class="bar-fill boost"></div></div>
+            </div>
+        </div>
+        <div id="pit-alert" class="hidden">⚠️ LỐP MÒN! HÃY VÀO ĐƯỜNG PIT ĐỂ THAY LỐP!</div>
+        <div id="pit-status" class="hidden">🔧 ĐANG THAY LỐP... GIỮ YÊN XE!</div>
+        <canvas id="gameCanvas" width="1000" height="650"></canvas>
+    </div>
+
+    <!-- Màn hình Kết Quả -->
+    <div id="result-screen" class="screen hidden">
+        <div class="board">
+            <h1 id="result-title">🏁 KẾT THÚC CHẶNG ĐUA</h1>
+            <p id="result-rank">Bạn về đích ở vị trí: #1</p>
+            <button onclick="location.reload()">ĐUA LẠI</button>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
