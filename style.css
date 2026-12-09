@@ -21,7 +21,7 @@ body {
 .screen {
     position: fixed;
     inset: 0;
-    background: rgba(8, 10, 14, 0.86);
+    background: rgba(8, 10, 14, 0.85);
     backdrop-filter: blur(7px);
     display: flex;
     justify-content: center;
@@ -34,7 +34,7 @@ body {
 }
 
 .board {
-    background: linear-gradient(155deg, #171b24, #262b38);
+    background: linear-gradient(155deg, #161a22, #252a36);
     border: 3px solid #e10600;
     border-radius: 16px;
     padding: 34px;
@@ -65,8 +65,8 @@ body {
 
 .car-option {
     flex: 1;
-    padding: 12px 14px;
-    font-size: 14px;
+    padding: 12px 12px;
+    font-size: 13px;
     font-weight: 800;
     border-radius: 10px;
     border: 2px solid #444b5c;
@@ -77,15 +77,14 @@ body {
 }
 
 .car-option:hover {
-    transform: none;
     border-color: #8892a6;
 }
 
 .car-option.active {
-    background: #1d3557;
-    border-color: #00d2ff;
+    background: #23191c;
+    border-color: #ff3b1f;
     color: #ffffff;
-    box-shadow: 0 0 16px rgba(0, 210, 255, 0.35);
+    box-shadow: 0 0 16px rgba(255, 59, 31, 0.35);
 }
 
 .controls-info {
@@ -95,7 +94,7 @@ body {
     text-align: left;
     line-height: 1.7;
     margin-bottom: 22px;
-    border-left: 4px solid #00d2ff;
+    border-left: 4px solid #ff3b1f;
     font-size: 13.5px;
 }
 
@@ -181,7 +180,6 @@ body {
     transition: width 0.1s;
 }
 
-/* Đồng hồ vòng tròn ở giữa dưới */
 #speed-gauge {
     position: fixed;
     bottom: 24px;
