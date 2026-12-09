@@ -3,61 +3,76 @@
     margin: 0;
     padding: 0;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    user-select: none;
 }
 
 body {
-    background-color: #121212;
-    color: white;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 100vh;
     overflow: hidden;
+    background-color: #0b0b0f;
+    color: white;
+}
+
+#canvas-container {
+    width: 100vw;
+    height: 100vh;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1;
 }
 
 .screen {
-    position: absolute;
-    width: 100%;
-    height: 100%;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(10, 10, 15, 0.85);
+    backdrop-filter: blur(8px);
     display: flex;
-    flex-direction: column;
     justify-content: center;
     align-items: center;
+    z-index: 10;
 }
 
 .hidden {
     display: none !important;
 }
 
-/* Bảng thi đấu */
 .board {
-    background: linear-gradient(145deg, #1e1e24, #2b2b36);
+    background: linear-gradient(145deg, #181820, #242430);
     border: 3px solid #e10600;
-    border-radius: 15px;
+    border-radius: 16px;
     padding: 40px;
     text-align: center;
-    box-shadow: 0 10px 30px rgba(225, 6, 0, 0.4);
-    max-width: 600px;
+    max-width: 560px;
+    box-shadow: 0 0 40px rgba(225, 6, 0, 0.5);
 }
 
 .board h1 {
     color: #e10600;
-    margin-bottom: 15px;
-    font-size: 28px;
+    font-size: 32px;
+    margin-bottom: 10px;
+    letter-spacing: 1px;
+}
+
+.subtitle {
+    color: #ccc;
+    margin-bottom: 20px;
 }
 
 .controls-info {
-    background: rgba(0, 0, 0, 0.3);
-    padding: 15px;
-    border-radius: 8px;
-    margin: 20px 0;
+    background: rgba(0, 0, 0, 0.4);
+    padding: 18px;
+    border-radius: 10px;
     text-align: left;
-    line-height: 1.6;
-    font-size: 14px;
+    line-height: 1.7;
+    margin-bottom: 25px;
+    border-left: 4px solid #e10600;
 }
 
 button {
-    background-color: #e10600;
+    background: #e10600;
     color: white;
     border: none;
     padding: 15px 40px;
@@ -65,53 +80,70 @@ button {
     font-weight: bold;
     border-radius: 8px;
     cursor: pointer;
-    transition: transform 0.2s, background 0.2s;
+    transition: 0.2s;
 }
 
 button:hover {
-    background-color: #ff1e17;
+    background: #ff1e17;
     transform: scale(1.05);
 }
 
-/* Giao diện trong trận (HUD) */
+/* HUD 3D */
 #hud {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    right: 20px;
     display: flex;
-    gap: 20px;
-    background: #1e1e24;
-    padding: 10px 25px;
-    border-radius: 10px 10px 0 0;
-    border: 2px solid #333;
-    border-bottom: none;
-    width: 1000px;
     justify-content: space-between;
+    z-index: 5;
+    pointer-events: none;
+}
+
+.hud-panel {
+    background: rgba(18, 18, 24, 0.85);
+    border: 2px solid #333;
+    border-radius: 10px;
+    padding: 12px 22px;
+    display: flex;
+    gap: 25px;
     align-items: center;
 }
 
-.hud-box {
+.stat {
+    font-size: 18px;
     font-weight: bold;
-    font-size: 15px;
+}
+
+.stat span {
+    color: #00d2ff;
+}
+
+.bar-group {
     display: flex;
-    align-items: center;
-    gap: 8px;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: bold;
 }
 
 .bar-bg {
-    width: 120px;
-    height: 16px;
-    background: #333;
-    border-radius: 8px;
+    width: 140px;
+    height: 14px;
+    background: #222;
+    border-radius: 7px;
     overflow: hidden;
     border: 1px solid #555;
 }
 
 .bar-fill {
     height: 100%;
-    width: 100%;
     transition: width 0.1s;
 }
 
 .tire {
     background: #2ecc71;
+    width: 100%;
 }
 
 .boost {
@@ -119,28 +151,24 @@ button:hover {
     width: 0%;
 }
 
-canvas {
-    background-color: #2e7d32; /* Màu cỏ */
-    border: 3px solid #333;
-    border-radius: 0 0 10px 10px;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.6);
-}
-
-#pit-alert, #pit-status {
-    position: absolute;
-    top: 80px;
-    background: rgba(225, 6, 0, 0.9);
-    padding: 8px 20px;
-    border-radius: 20px;
+.alert {
+    position: fixed;
+    top: 95px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(225, 6, 0, 0.95);
+    padding: 10px 25px;
+    border-radius: 25px;
     font-weight: bold;
-    animation: blink 1s infinite;
+    z-index: 5;
+    animation: pulse 1s infinite;
 }
 
-#pit-status {
-    background: rgba(241, 196, 15, 0.95);
-    color: black;
+.alert.warning {
+    background: #f1c40f;
+    color: #000;
 }
 
-@keyframes blink {
-    50% { opacity: 0.5; }
+@keyframes pulse {
+    50% { opacity: 0.6; }
 }
