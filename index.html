@@ -3,60 +3,73 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>F1 3D Grand Prix</title>
+    <title>3D Circuit Racing</title>
     <link rel="stylesheet" href="style.css">
-    <!-- Tải thư viện Three.js để dựng đồ họa 3D -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
-    <!-- Màn hình Bảng Thi Đấu (Menu) -->
+    <!-- Bảng thi đấu -->
     <div id="menu-screen" class="screen">
         <div class="board">
-            <h1>🏎️ F1 3D GRAND PRIX</h1>
-            <p class="subtitle">Thể thức: 3 Vòng đua | 1 Tay đua vs 9 Bot AI</p>
+            <h1>🏁 CIRCUIT GRAND PRIX</h1>
+            <p class="subtitle">3 Vòng đua | Bạn vs 9 Bot trên lưới xuất phát</p>
             <div class="controls-info">
-                <p><strong>🕹️ Lái xe:</strong> ⬆️⬇️⬅️➡️ hoặc <strong>W A S D</strong></p>
-                <p><strong>⚡ Boost (Tăng tốc):</strong> Nhấn <strong>SPACE</strong> khi thanh Boost đầy 100%</p>
-                <p><strong>🔧 Đường Pit (Thay bánh):</strong> Chạy vào làn đường bên phải vạch xuất phát và dừng ở ô màu vàng khi lốp mòn</p>
+                <p><strong>Lái xe:</strong> ⬆️⬇️⬅️➡️ hoặc <strong>W A S D</strong></p>
+                <p><strong>Boost:</strong> Đầy 100% nhấn <strong>SPACE</strong> để bứt tốc</p>
+                <p><strong>Đường Pit:</strong> Rẽ vào làn Pit bên trong và dừng ở ô vàng khi lốp mòn</p>
             </div>
-            <button id="start-btn">VÀO ĐƯỜNG ĐUA 3D</button>
+            <button id="start-btn">BẮT ĐẦU THI ĐẤU</button>
         </div>
     </div>
 
-    <!-- Giao diện HUD trong trận -->
-    <div id="hud" class="hidden">
-        <div class="hud-panel">
-            <div class="stat">VÒNG: <span id="lap-display">1/3</span></div>
-            <div class="stat">HẠNG: <span id="pos-display">10/10</span></div>
-            <div class="stat">TỐC ĐỘ: <span id="speed-display">0</span> km/h</div>
+    <!-- Thông báo GET READY -->
+    <div id="get-ready" class="center-banner hidden">GET READY</div>
+
+    <!-- HUD góc trên -->
+    <div id="top-hud" class="hidden">
+        <div class="top-box">VÒNG: <span id="lap-display">1/3</span></div>
+        <div class="top-box">HẠNG: <span id="pos-display">10/10</span></div>
+        <div class="top-box">
+            LỐP:
+            <div class="mini-bar"><div id="tire-bar" class="tire-fill"></div></div>
         </div>
-        <div class="hud-panel">
-            <div class="bar-group">
-                <span>ĐỘ BỀN LỐP:</span>
-                <div class="bar-bg"><div id="tire-bar" class="bar-fill tire"></div></div>
-            </div>
-            <div class="bar-group">
-                <span>BOOST (SPACE):</span>
-                <div class="bar-bg"><div id="boost-bar" class="bar-fill boost"></div></div>
+        <div class="top-box">
+            BOOST:
+            <div class="mini-bar"><div id="boost-bar" class="boost-fill"></div></div>
+        </div>
+    </div>
+
+    <!-- Đồng hồ Gear & KMH kiểu vòng tròn giống ảnh -->
+    <div id="speed-gauge" class="hidden">
+        <div class="gauge-ring">
+            <div id="rpm-arc" class="rpm-arc"></div>
+            <div class="gauge-inner">
+                <div class="gear-label">GEAR</div>
+                <div id="gear-val" class="gear-val">1</div>
+                <div class="assists">
+                    <span>ESP</span>
+                    <span>ABS</span>
+                    <span>TCS</span>
+                </div>
+                <div class="kmh-label">KMH</div>
+                <div id="kmh-val" class="kmh-val">0</div>
             </div>
         </div>
     </div>
 
-    <div id="pit-alert" class="alert hidden">⚠️ LỐP MÒN! HÃY RẼ VÀO ĐƯỜNG PIT ĐỂ THAY BÁNH!</div>
-    <div id="pit-status" class="alert warning hidden">🔧 ĐANG THAY BÁNH XE... GIỮ YÊN!</div>
+    <div id="pit-alert" class="alert hidden">⚠️ LỐP MÒN! VÀO ĐƯỜNG PIT THAY LỐP!</div>
+    <div id="pit-status" class="alert pit-ok hidden">🔧 ĐANG THAY LỐP... GIỮ YÊN!</div>
 
-    <!-- Màn hình Kết Quả -->
+    <!-- Kết quả -->
     <div id="result-screen" class="screen hidden">
         <div class="board">
-            <h1>🏁 HOÀN THÀNH CHẶNG ĐUA</h1>
-            <p id="result-rank">Vị trí chung cuộc: #1 / 10</p>
+            <h1>🏆 KẾT THÚC CHẶNG ĐUA</h1>
+            <p id="result-rank">Vị trí của bạn: #1 / 10</p>
             <button onclick="location.reload()">ĐUA LẠI</button>
         </div>
     </div>
 
-    <!-- Khung chứa thế giới 3D -->
     <div id="canvas-container"></div>
-
     <script src="script.js"></script>
 </body>
 </html>
