@@ -3,22 +3,32 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Circuit Racing</title>
+    <title>3D Circuit & Bugatti Chiron</title>
     <link rel="stylesheet" href="style.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
-    <!-- Bảng thi đấu -->
+    <!-- Bảng thi đấu & Chọn xe -->
     <div id="menu-screen" class="screen">
         <div class="board">
-            <h1>🏁 CIRCUIT GRAND PRIX</h1>
+            <h1>🏁 CIRCUIT GRAND PRIX 3D</h1>
             <p class="subtitle">3 Vòng đua | Bạn vs 9 Bot trên lưới xuất phát</p>
+
+            <div class="car-picker">
+                <button type="button" class="car-option active" data-car="chiron">
+                    🔵 BUGATTI CHIRON
+                </button>
+                <button type="button" class="car-option" data-car="sport">
+                    🔴 XE ĐUA ĐỎ
+                </button>
+            </div>
+
             <div class="controls-info">
                 <p><strong>Lái xe:</strong> ⬆️⬇️⬅️➡️ hoặc <strong>W A S D</strong></p>
-                <p><strong>Boost:</strong> Đầy 100% nhấn <strong>SPACE</strong> để bứt tốc</p>
+                <p><strong>Boost:</strong> Đầy 100% nhấn <strong>SPACE</strong> để bứt tốc (Chiron có lực đẩy Boost mạnh hơn)</p>
                 <p><strong>Đường Pit:</strong> Rẽ vào làn Pit bên trong và dừng ở ô vàng khi lốp mòn</p>
             </div>
-            <button id="start-btn">BẮT ĐẦU THI ĐẤU</button>
+            <button id="start-btn" type="button">BẮT ĐẦU THI ĐẤU</button>
         </div>
     </div>
 
@@ -27,6 +37,7 @@
 
     <!-- HUD góc trên -->
     <div id="top-hud" class="hidden">
+        <div class="top-box">XE: <span id="car-name-display">CHIRON</span></div>
         <div class="top-box">VÒNG: <span id="lap-display">1/3</span></div>
         <div class="top-box">HẠNG: <span id="pos-display">10/10</span></div>
         <div class="top-box">
@@ -39,7 +50,7 @@
         </div>
     </div>
 
-    <!-- Đồng hồ Gear & KMH kiểu vòng tròn giống ảnh -->
+    <!-- Đồng hồ Gear & KMH kiểu vòng tròn -->
     <div id="speed-gauge" class="hidden">
         <div class="gauge-ring">
             <div id="rpm-arc" class="rpm-arc"></div>
@@ -65,7 +76,7 @@
         <div class="board">
             <h1>🏆 KẾT THÚC CHẶNG ĐUA</h1>
             <p id="result-rank">Vị trí của bạn: #1 / 10</p>
-            <button onclick="location.reload()">ĐUA LẠI</button>
+            <button type="button" onclick="location.reload()">ĐUA LẠI</button>
         </div>
     </div>
 
