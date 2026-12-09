@@ -8,7 +8,7 @@
 
 body {
     overflow: hidden;
-    background: #111;
+    background: #0d0f14;
     color: #fff;
 }
 
@@ -21,8 +21,8 @@ body {
 .screen {
     position: fixed;
     inset: 0;
-    background: rgba(10, 12, 16, 0.85);
-    backdrop-filter: blur(6px);
+    background: rgba(8, 10, 14, 0.86);
+    backdrop-filter: blur(7px);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -34,38 +34,72 @@ body {
 }
 
 .board {
-    background: linear-gradient(150deg, #1b1e26, #282c37);
+    background: linear-gradient(155deg, #171b24, #262b38);
     border: 3px solid #e10600;
-    border-radius: 14px;
-    padding: 36px;
-    max-width: 540px;
+    border-radius: 16px;
+    padding: 34px;
+    max-width: 560px;
+    width: 92%;
     text-align: center;
-    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.7);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.75);
 }
 
 .board h1 {
-    color: #ff2a24;
-    font-size: 30px;
-    margin-bottom: 10px;
+    color: #ff2b24;
+    font-size: 28px;
+    margin-bottom: 8px;
 }
 
 .subtitle {
-    color: #ccc;
+    color: #c8ced8;
     margin-bottom: 18px;
-}
-
-.controls-info {
-    background: rgba(0, 0, 0, 0.35);
-    padding: 15px 18px;
-    border-radius: 8px;
-    text-align: left;
-    line-height: 1.7;
-    margin-bottom: 24px;
-    border-left: 4px solid #e10600;
     font-size: 14px;
 }
 
-button {
+.car-picker {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-bottom: 18px;
+}
+
+.car-option {
+    flex: 1;
+    padding: 12px 14px;
+    font-size: 14px;
+    font-weight: 800;
+    border-radius: 10px;
+    border: 2px solid #444b5c;
+    background: #141820;
+    color: #cfd5e0;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.car-option:hover {
+    transform: none;
+    border-color: #8892a6;
+}
+
+.car-option.active {
+    background: #1d3557;
+    border-color: #00d2ff;
+    color: #ffffff;
+    box-shadow: 0 0 16px rgba(0, 210, 255, 0.35);
+}
+
+.controls-info {
+    background: rgba(0, 0, 0, 0.38);
+    padding: 14px 18px;
+    border-radius: 10px;
+    text-align: left;
+    line-height: 1.7;
+    margin-bottom: 22px;
+    border-left: 4px solid #00d2ff;
+    font-size: 13.5px;
+}
+
+#start-btn, #result-screen button {
     background: #e10600;
     color: #fff;
     border: none;
@@ -77,21 +111,21 @@ button {
     transition: 0.2s;
 }
 
-button:hover {
+#start-btn:hover, #result-screen button:hover {
     background: #ff241d;
     transform: scale(1.04);
 }
 
 .center-banner {
     position: fixed;
-    top: 28%;
+    top: 27%;
     left: 50%;
     transform: translateX(-50%);
-    font-size: 46px;
+    font-size: 48px;
     font-weight: 900;
     font-style: italic;
     color: #ffd500;
-    text-shadow: 0 3px 12px rgba(0, 0, 0, 0.9), 0 0 20px rgba(255, 180, 0, 0.7);
+    text-shadow: 0 3px 12px rgba(0, 0, 0, 0.9), 0 0 22px rgba(255, 180, 0, 0.75);
     z-index: 12;
     letter-spacing: 3px;
 }
@@ -103,17 +137,18 @@ button:hover {
     right: 20px;
     display: flex;
     justify-content: space-between;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 10px;
     z-index: 10;
     pointer-events: none;
 }
 
 .top-box {
-    background: rgba(18, 20, 26, 0.82);
+    background: rgba(15, 18, 24, 0.84);
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 8px;
-    padding: 8px 14px;
-    font-size: 14px;
+    padding: 8px 13px;
+    font-size: 13.5px;
     font-weight: bold;
     display: flex;
     align-items: center;
@@ -125,7 +160,7 @@ button:hover {
 }
 
 .mini-bar {
-    width: 90px;
+    width: 85px;
     height: 10px;
     background: #2c2f38;
     border-radius: 6px;
@@ -158,15 +193,15 @@ button:hover {
 
 .gauge-ring {
     position: relative;
-    width: 156px;
-    height: 156px;
+    width: 158px;
+    height: 158px;
     border-radius: 50%;
-    background: rgba(15, 17, 22, 0.55);
+    background: rgba(15, 17, 22, 0.58);
     border: 2px solid rgba(255, 255, 255, 0.35);
     display: flex;
     justify-content: center;
     align-items: center;
-    box-shadow: 0 0 25px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 0 25px rgba(0, 0, 0, 0.65);
 }
 
 .rpm-arc {
