@@ -11,7 +11,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.15;
 renderer.outputEncoding = THREE.sRGBEncoding;
 container.appendChild(renderer.domElement);
 
@@ -45,10 +45,10 @@ function setupSkyAndEnvironment() {
 }
 setupSkyAndEnvironment();
 
-const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3f6212, 0.75);
+const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3f6212, 0.8);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.4);
+const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.45);
 sunLight.position.set(180, 260, 140);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.width = 2048;
@@ -64,9 +64,9 @@ sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
 
 // ============================================================================
-// 2. ÂM THANH ĐỘNG CƠ W16 (WEB AUDIO API)
+// 2. ÂM THANH ĐỘNG CƠ, TIẾNG VA CHẠM & TIẾNG NỔ XE (WEB AUDIO API)
 // ============================================================================
-class EngineSound {
+class SoundFX {
     constructor() {
         this.ctx = null;
         this.osc1 = null;
@@ -106,12 +106,59 @@ class EngineSound {
         this.initialized = true;
     }
 
-    update(speedRatio, isBoosting) {
+    updateEngine(speedRatio, isBoosting, alive) {
         if (!this.initialized || !this.ctx) return;
-        const baseFreq = 48 + speedRatio * 145 + (isBoosting ? 45 : 0);
+        if (!alive) {
+            this.gain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.1);
+            return;
+        }
+        const baseFreq = 48 + speedRatio * 150 + (isBoosting ? 48 : 0);
         this.osc1.frequency.setTargetAtTime(baseFreq, this.ctx.currentTime, 0.05);
         this.osc2.frequency.setTargetAtTime(baseFreq * 2.02, this.ctx.currentTime, 0.05);
         this.gain.gain.setTargetAtTime(0.04 + speedRatio * 0.05, this.ctx.currentTime, 0.08);
+    }
+
+    playCrash(intensity = 1) {
+        if (!this.initialized || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(140 * intensity, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(35, this.ctx.currentTime + 0.18);
+        g.gain.setValueAtTime(Math.min(0.22, 0.1 * intensity), this.ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.18);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.19);
+    }
+
+    playExplosion() {
+        if (!this.initialized || !this.ctx) return;
+        // Tạo tiếng nổ trầm + nhiễu trắng
+        const bufferSize = this.ctx.sampleRate * 0.9;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.25));
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(420, this.ctx.currentTime);
+        filter.frequency.exponentialRampToValueAtTime(60, this.ctx.currentTime + 0.85);
+
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.45, this.ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.88);
+
+        noise.connect(filter);
+        filter.connect(g);
+        g.connect(this.ctx.destination);
+        noise.start();
     }
 
     stop() {
@@ -120,7 +167,7 @@ class EngineSound {
         }
     }
 }
-const engineAudio = new EngineSound();
+const soundFX = new SoundFX();
 
 // ============================================================================
 // 3. VÂN MẶT ĐƯỜNG NHỰA & CỎ TỰ NHIÊN
@@ -178,7 +225,128 @@ function createGrassTexture() {
 }
 
 // ============================================================================
-// 4. ĐƯỜNG ĐUA, THANH LAN CAN THÉP CHỐNG VĂNG, KHÁN ĐÀI & PIT LANE
+// 4. HIỆU ỨNG TIA LỬA VA CHẠM & VỤ NỔ XE (FIREBALL + SMOKE + DEBRIS)
+// ============================================================================
+const particles = [];
+const sparkGeo = new THREE.SphereGeometry(0.18, 6, 6);
+const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffb703 });
+const fireGeo = new THREE.SphereGeometry(0.75, 10, 10);
+const debrisGeo = new THREE.BoxGeometry(0.45, 0.18, 0.55);
+
+function spawnSparks(pos, count = 8) {
+    for (let i = 0; i < count; i++) {
+        const s = new THREE.Mesh(sparkGeo, sparkMat);
+        s.position.copy(pos);
+        s.position.x += (Math.random() - 0.5) * 1.4;
+        s.position.y += 0.45 + Math.random() * 0.6;
+        s.position.z += (Math.random() - 0.5) * 1.4;
+        s.userData = {
+            type: 'spark',
+            vel: new THREE.Vector3(
+                (Math.random() - 0.5) * 0.85,
+                0.2 + Math.random() * 0.45,
+                (Math.random() - 0.5) * 0.85
+            ),
+            life: 16,
+            maxLife: 16
+        };
+        scene.add(s);
+        particles.push(s);
+    }
+}
+
+function spawnCarExplosion(pos, carColorHex = 0x222222) {
+    soundFX.playExplosion();
+
+    // 1. Quả cầu lửa & khói đen bùng lên
+    for (let i = 0; i < 28; i++) {
+        const isFire = i < 16;
+        const mat = new THREE.MeshBasicMaterial({
+            color: isFire ? (i % 2 === 0 ? 0xff4500 : 0xffbe0b) : 0x1f242d,
+            transparent: true,
+            opacity: 0.92
+        });
+        const p = new THREE.Mesh(fireGeo, mat);
+        p.position.copy(pos);
+        p.position.x += (Math.random() - 0.5) * 2.5;
+        p.position.y += 0.6 + Math.random() * 1.2;
+        p.position.z += (Math.random() - 0.5) * 2.5;
+        p.userData = {
+            type: 'explosion',
+            vel: new THREE.Vector3(
+                (Math.random() - 0.5) * 0.7,
+                0.25 + Math.random() * 0.65,
+                (Math.random() - 0.5) * 0.7
+            ),
+            grow: isFire ? 0.08 : 0.12,
+            life: isFire ? 32 : 55,
+            maxLife: isFire ? 32 : 55
+        };
+        scene.add(p);
+        particles.push(p);
+    }
+
+    // 2. Các mảnh vỡ thân xe văng tung tóe
+    const debrisMat = new THREE.MeshStandardMaterial({ color: carColorHex, metalness: 0.6, roughness: 0.3 });
+    for (let i = 0; i < 18; i++) {
+        const d = new THREE.Mesh(debrisGeo, debrisMat);
+        d.position.copy(pos);
+        d.position.y += 0.9;
+        d.userData = {
+            type: 'debris',
+            vel: new THREE.Vector3(
+                (Math.random() - 0.5) * 1.1,
+                0.45 + Math.random() * 0.75,
+                (Math.random() - 0.5) * 1.1
+            ),
+            rotVel: new THREE.Vector3(Math.random() * 0.3, Math.random() * 0.3, Math.random() * 0.3),
+            life: 65,
+            maxLife: 65
+        };
+        scene.add(d);
+        particles.push(d);
+    }
+
+    // 3. Tia lửa dày đặc
+    spawnSparks(pos, 26);
+}
+
+function updateParticles() {
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        const u = p.userData;
+        p.position.add(u.vel);
+        u.life--;
+
+        if (u.type === 'spark') {
+            u.vel.y -= 0.028;
+            p.scale.setScalar(Math.max(0.01, u.life / u.maxLife));
+        } else if (u.type === 'explosion') {
+            u.vel.multiplyScalar(0.95);
+            p.scale.addScalar(u.grow);
+            p.material.opacity = Math.max(0, (u.life / u.maxLife) * 0.9);
+        } else if (u.type === 'debris') {
+            u.vel.y -= 0.032;
+            p.rotation.x += u.rotVel.x;
+            p.rotation.y += u.rotVel.y;
+            p.rotation.z += u.rotVel.z;
+            if (p.position.y < 0.2) {
+                p.position.y = 0.2;
+                u.vel.y *= -0.4;
+                u.vel.x *= 0.7;
+                u.vel.z *= 0.7;
+            }
+        }
+
+        if (u.life <= 0) {
+            scene.remove(p);
+            particles.splice(i, 1);
+        }
+    }
+}
+
+// ============================================================================
+// 5. ĐƯỜNG ĐUA, THANH LAN CAN THÉP CHỐNG VĂNG, KHÁN ĐÀI & PIT LANE
 // ============================================================================
 const trackPoints = [
     new THREE.Vector3(0, 0, -170),
@@ -197,43 +365,7 @@ const pitStopPos = new THREE.Vector3(0, 0, -138);
 const ROAD_WIDTH = 40;
 let sampledTrackPoints = [];
 
-// Hệ thống hạt tia lửa khi xe cọ vào thanh lan can
-const sparks = [];
-const sparkGeo = new THREE.SphereGeometry(0.16, 6, 6);
-const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffaa00 });
-
-function spawnWallSparks(pos) {
-    for (let i = 0; i < 4; i++) {
-        const s = new THREE.Mesh(sparkGeo, sparkMat);
-        s.position.copy(pos);
-        s.position.y += 0.5 + Math.random() * 0.5;
-        s.userData.vel = new THREE.Vector3(
-            (Math.random() - 0.5) * 0.6,
-            0.15 + Math.random() * 0.35,
-            (Math.random() - 0.5) * 0.6
-        );
-        s.userData.life = 14;
-        scene.add(s);
-        sparks.push(s);
-    }
-}
-
-function updateSparks() {
-    for (let i = sparks.length - 1; i >= 0; i--) {
-        const s = sparks[i];
-        s.position.add(s.userData.vel);
-        s.userData.vel.y -= 0.025;
-        s.userData.life--;
-        s.scale.setScalar(s.userData.life / 14);
-        if (s.userData.life <= 0) {
-            scene.remove(s);
-            sparks.splice(i, 1);
-        }
-    }
-}
-
 function buildGuardrailSegment(parentPos, angle, dist, offsetX, railMat, postMat, reflectorMat, drawPost) {
-    // Thanh tôn lượn sóng tầng dưới (chắn bánh xe & thân xe)
     const lowerBeam = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.42, dist + 1.25), railMat);
     lowerBeam.position.copy(parentPos);
     lowerBeam.rotation.y = angle;
@@ -243,7 +375,6 @@ function buildGuardrailSegment(parentPos, angle, dist, offsetX, railMat, postMat
     lowerBeam.receiveShadow = true;
     scene.add(lowerBeam);
 
-    // Thanh lan can thép tầng trên
     const upperBeam = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, dist + 1.25), railMat);
     upperBeam.position.copy(parentPos);
     upperBeam.rotation.y = angle;
@@ -252,7 +383,6 @@ function buildGuardrailSegment(parentPos, angle, dist, offsetX, railMat, postMat
     upperBeam.castShadow = true;
     scene.add(upperBeam);
 
-    // Dải phản quang đỏ/trắng gắn trên thanh lan can
     const reflector = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, dist * 0.45), reflectorMat);
     reflector.position.copy(parentPos);
     reflector.rotation.y = angle;
@@ -260,7 +390,6 @@ function buildGuardrailSegment(parentPos, angle, dist, offsetX, railMat, postMat
     reflector.position.y = 0.86;
     scene.add(reflector);
 
-    // Cột trụ thép cắm xuống nền đất
     if (drawPost) {
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.45, 0.28), postMat);
         post.position.copy(parentPos);
@@ -312,14 +441,12 @@ function buildCircuit() {
         const reflMat = (i % 4 < 2) ? reflRedMat : reflWhiteMat;
 
         [-1, 1].forEach(side => {
-            // Vạch kẻ biên đường trắng
             const edgeLine = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.25, dist + 1.1), whiteLineMat);
             edgeLine.position.copy(seg.position);
             edgeLine.rotation.y = angle;
             edgeLine.translateX(side * (ROAD_WIDTH / 2 - 1.4));
             scene.add(edgeLine);
 
-            // Gờ giảm tốc đỏ-trắng sát mép đường
             const curbMat = (i % 4 < 2) ? curbRedMat : curbWhiteMat;
             const curb = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.34, dist + 1.1), curbMat);
             curb.position.copy(seg.position);
@@ -328,8 +455,6 @@ function buildCircuit() {
             curb.receiveShadow = true;
             scene.add(curb);
 
-            // Kiểm tra cửa mở vào/ra đường Pit ở đoạn thẳng trên cùng (Z < -155)
-            // Khi xe chạy theo chiều +X trên đoạn Z = -170, bên phải (+X local của seg) là phía trong đường đua (hướng về Z = -138)
             const isPitOpening = (
                 side === 1 &&
                 midZ < -155 &&
@@ -352,7 +477,6 @@ function buildCircuit() {
         });
     }
 
-    // Lưới ô xuất phát
     const gridSlots = [
         [-105, -176], [-105, -164],
         [-86, -176],  [-86, -164],
@@ -369,7 +493,6 @@ function buildCircuit() {
         scene.add(b2);
     });
 
-    // Khán đài & Cổng vạch đích
     const grandstand = new THREE.Mesh(
         new THREE.BoxGeometry(270, 24, 26),
         new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 })
@@ -391,7 +514,6 @@ function buildCircuit() {
     gantryBeam.position.set(-10, 12.5, -170);
     scene.add(gantryBeam);
 
-    // Đường Pit bên trong đoạn thẳng xuất phát + thanh lan can bao bọc bên ngoài Pit
     const pitLane = new THREE.Mesh(
         new THREE.BoxGeometry(195, 0.23, 14),
         new THREE.MeshStandardMaterial({ color: 0x1e222a, roughness: 0.85 })
@@ -400,13 +522,11 @@ function buildCircuit() {
     pitLane.receiveShadow = true;
     scene.add(pitLane);
 
-    // Lan can ngoài của đường Pit (chặn không cho xe văng khỏi đường Pit)
     const pitOuterRail = new THREE.Mesh(new THREE.BoxGeometry(196, 1.1, 0.4), railSteelMat);
     pitOuterRail.position.set(0, 0.65, -130.5);
     pitOuterRail.castShadow = true;
     scene.add(pitOuterRail);
 
-    // Dải lan can giữa đường chính và làn Pit (chừa 2 lối vào/ra)
     const pitInnerRail = new THREE.Mesh(new THREE.BoxGeometry(134, 1.0, 0.4), railSteelMat);
     pitInnerRail.position.set(0, 0.6, -146.5);
     pitInnerRail.castShadow = true;
@@ -421,30 +541,72 @@ function buildCircuit() {
 }
 
 // ============================================================================
-// 5. NẠP FILE MÔ HÌNH 3D THẬT: bugati_divo.glb
+// 6. NẠP FILE MÔ HÌNH 3D: bugati_divo.glb (ĐỎ BẠC / XANH BIỂN BẠC) & f1kkk.glb (GIỮ MÀU GỐC)
 // ============================================================================
 let divoTemplateScene = null;
+let ferrariF1TemplateScene = null;
 const pendingCarMounts = [];
 
-function normalizeDivoModel(rawScene, tintHex = null) {
+// Bảng phối màu hai tông (Two-tone) cho Bugatti: Đỏ Bạc & Xanh Nước Biển Bạc
+const BUGATTI_THEMES = {
+    'bugatti-red': {
+        primary: 0xd91e18,   // Đỏ ánh kim rực
+        secondary: 0xd8dee9  // Bạc kim loại sáng
+    },
+    'bugatti-blue': {
+        primary: 0x0284c7,   // Xanh nước biển ánh kim
+        secondary: 0xe2e8f0  // Bạc kim loại sáng
+    }
+};
+
+function normalizeGLBModel(rawScene, carType) {
     const model = rawScene.clone(true);
+    let meshIndex = 0;
 
     model.traverse(obj => {
         if (obj.isMesh) {
             obj.castShadow = true;
             obj.receiveShadow = true;
-            if (obj.material) {
-                obj.material = obj.material.clone();
-                if (tintHex !== null && obj.material.color) {
-                    const matName = (obj.material.name || '').toLowerCase();
-                    if (matName.includes('body') || matName.includes('paint') || matName.includes('car')) {
-                        obj.material.color.setHex(tintHex);
+
+            // Nếu là Ferrari F1 (f1kkk.glb): GIỮ NGUYÊN 100% MÀU SƠN & VẬT LIỆU GỐC
+            if (carType === 'ferrari-f1') {
+                return;
+            }
+
+            // Nếu là Bugatti 1 (Đỏ Bạc) hoặc Bugatti 2 (Xanh Nước Biển Bạc): Phối màu hai tông Đỏ/Xanh Biển + Bạc
+            const theme = BUGATTI_THEMES[carType];
+            if (theme && obj.material) {
+                const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                const clonedMats = mats.map((m, idx) => {
+                    const mat = m.clone();
+                    const matName = (mat.name || '').toLowerCase();
+                    const objName = (obj.name || '').toLowerCase();
+
+                    // Bỏ qua lốp cao su đen & kính trong suốt
+                    const isTireOrGlass =
+                        matName.includes('tire') || matName.includes('tyre') || matName.includes('rubber') ||
+                        matName.includes('glass') || matName.includes('window') || mat.transparent;
+
+                    if (!isTireOrGlass && mat.color) {
+                        const isAccentPart =
+                            matName.includes('silver') || matName.includes('chrome') || matName.includes('rim') ||
+                            matName.includes('wheel') || matName.includes('accent') || matName.includes('second') ||
+                            objName.includes('wing') || objName.includes('rim') || ((meshIndex + idx) % 3 === 1);
+
+                        mat.color.setHex(isAccentPart ? theme.secondary : theme.primary);
+                        if ('metalness' in mat) mat.metalness = isAccentPart ? 0.88 : 0.68;
+                        if ('roughness' in mat) mat.roughness = isAccentPart ? 0.14 : 0.2;
                     }
-                }
+                    return mat;
+                });
+
+                obj.material = Array.isArray(obj.material) ? clonedMats : clonedMats[0];
+                meshIndex++;
             }
         }
     });
 
+    // Chuẩn hóa kích thước chiều dài ~6.8m và đặt bánh chạm đất y = 0
     const box = new THREE.Box3().setFromObject(model);
     const size = new THREE.Vector3();
     box.getSize(size);
@@ -464,59 +626,86 @@ function normalizeDivoModel(rawScene, tintHex = null) {
     return holder;
 }
 
-function loadBugattiDivoGLB() {
+function loadAllGLBModels() {
     if (!THREE.GLTFLoader) return;
     const loader = new THREE.GLTFLoader();
 
+    // 1. Nạp bugati_divo.glb
     loader.load(
         'bugati_divo.glb',
         (gltf) => {
             divoTemplateScene = gltf.scene;
-            while (pendingCarMounts.length > 0) {
-                const mount = pendingCarMounts.shift();
-                mount.applyLoadedModel(divoTemplateScene);
-            }
+            flushPendingMounts();
         },
         undefined,
-        (err) => {
-            console.warn('Chưa tải được bugati_divo.glb, đang dùng mô hình dự phòng:', err);
-        }
+        (err) => console.warn('Chưa tải được bugati_divo.glb:', err)
+    );
+
+    // 2. Nạp f1kkk.glb (Ferrari F1 giữ màu gốc)
+    loader.load(
+        'f1kkk.glb',
+        (gltf) => {
+            ferrariF1TemplateScene = gltf.scene;
+            flushPendingMounts();
+        },
+        undefined,
+        (err) => console.warn('Chưa tải được f1kkk.glb:', err)
     );
 }
-loadBugattiDivoGLB();
 
-function createFallbackBody(tintHex) {
-    const fallbackGroup = new THREE.Group();
-    const paint = new THREE.MeshStandardMaterial({
-        color: tintHex,
-        metalness: 0.7,
-        roughness: 0.18
-    });
-    const dark = new THREE.MeshStandardMaterial({
-        color: 0x151820,
-        metalness: 0.4,
-        roughness: 0.4
-    });
+function flushPendingMounts() {
+    for (let i = pendingCarMounts.length - 1; i >= 0; i--) {
+        const m = pendingCarMounts[i];
+        if (m.carType === 'ferrari-f1' && ferrariF1TemplateScene) {
+            m.applyLoadedModel(ferrariF1TemplateScene);
+            pendingCarMounts.splice(i, 1);
+        } else if (m.carType !== 'ferrari-f1' && divoTemplateScene) {
+            m.applyLoadedModel(divoTemplateScene);
+            pendingCarMounts.splice(i, 1);
+        }
+    }
+}
+loadAllGLBModels();
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.95, 6.6), paint);
-    body.position.y = 0.75;
+function createFallbackBody(carType) {
+    const group = new THREE.Group();
+    if (carType === 'ferrari-f1') {
+        const ferrariRed = new THREE.MeshStandardMaterial({ color: 0xe10600, metalness: 0.55, roughness: 0.22 });
+        const carbon = new THREE.MeshStandardMaterial({ color: 0x151820, roughness: 0.5 });
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.65, 6.4), ferrariRed);
+        chassis.position.y = 0.55;
+        group.add(chassis);
+        const fWing = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.14, 0.9), carbon);
+        fWing.position.set(0, 0.28, 3.1);
+        group.add(fWing);
+        const rWing = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.75, 0.6), carbon);
+        rWing.position.set(0, 1.15, -2.9);
+        group.add(rWing);
+        return group;
+    }
+
+    const theme = BUGATTI_THEMES[carType] || BUGATTI_THEMES['bugatti-red'];
+    const primaryMat = new THREE.MeshStandardMaterial({ color: theme.primary, metalness: 0.72, roughness: 0.18 });
+    const silverMat = new THREE.MeshStandardMaterial({ color: theme.secondary, metalness: 0.88, roughness: 0.14 });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 6.6), primaryMat);
+    body.position.y = 0.72;
     body.castShadow = true;
-    fallbackGroup.add(body);
+    group.add(body);
 
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.55, 2.7), dark);
-    cabin.position.set(0, 1.42, -0.2);
-    fallbackGroup.add(cabin);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.52, 2.8), silverMat);
+    roof.position.set(0, 1.38, -0.2);
+    group.add(roof);
 
-    return fallbackGroup;
+    return group;
 }
 
-function createCarContainer(tintHex) {
+function createCarContainer(carType) {
     const carRoot = new THREE.Group();
     const modelSlot = new THREE.Group();
     carRoot.add(modelSlot);
 
-    const placeholder = createFallbackBody(tintHex);
-    modelSlot.add(placeholder);
+    modelSlot.add(createFallbackBody(carType));
 
     const flame = new THREE.Mesh(
         new THREE.ConeGeometry(0.45, 2.6, 12).rotateX(-Math.PI / 2),
@@ -529,14 +718,16 @@ function createCarContainer(tintHex) {
     scene.add(carRoot);
 
     const mountObj = {
+        carType,
         applyLoadedModel(rawScene) {
             modelSlot.clear();
-            const realDivo = normalizeDivoModel(rawScene, tintHex);
-            modelSlot.add(realDivo);
+            modelSlot.add(normalizeGLBModel(rawScene, carType));
         }
     };
 
-    if (divoTemplateScene) {
+    if (carType === 'ferrari-f1' && ferrariF1TemplateScene) {
+        mountObj.applyLoadedModel(ferrariF1TemplateScene);
+    } else if (carType !== 'ferrari-f1' && divoTemplateScene) {
         mountObj.applyLoadedModel(divoTemplateScene);
     } else {
         pendingCarMounts.push(mountObj);
@@ -546,7 +737,7 @@ function createCarContainer(tintHex) {
 }
 
 // ============================================================================
-// 6. VẬT LÝ XE, VA CHẠM TRƯỢT LAN CAN (KHÔNG BỊ VĂNG) & AI 9 BOT
+// 7. VẬT LÝ XE, VA CHẠM GIỮA CÁC XE (TÓE LỬA + NỔ XE) & AI 9 BOT
 // ============================================================================
 const menuScreen = document.getElementById('menu-screen');
 const countdownBanner = document.getElementById('countdown-banner');
@@ -559,6 +750,8 @@ const carOptions = document.querySelectorAll('.car-option');
 const posDisplay = document.getElementById('pos-display');
 const lapDisplay = document.getElementById('lap-display');
 const timeDisplay = document.getElementById('time-display');
+const hpBar = document.getElementById('hp-bar');
+const hpPct = document.getElementById('hp-pct');
 const tireBar = document.getElementById('tire-bar');
 const tirePct = document.getElementById('tire-pct');
 const boostBar = document.getElementById('boost-bar');
@@ -570,11 +763,12 @@ const indAbs = document.getElementById('ind-abs');
 const pitAlert = document.getElementById('pit-alert');
 const pitStatus = document.getElementById('pit-status');
 
-let selectedVariant = 'chiron-red';
+let selectedCarType = 'bugatti-red';
 let gameRunning = false;
 let raceStarted = false;
 let raceStartTime = 0;
 let cameraMode = 0;
+let cameraShake = 0;
 const TOTAL_LAPS = 3;
 const keys = {};
 
@@ -582,7 +776,7 @@ carOptions.forEach(btn => {
     btn.addEventListener('click', () => {
         carOptions.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        selectedVariant = btn.dataset.car;
+        selectedCarType = btn.dataset.car;
     });
 });
 
@@ -600,9 +794,10 @@ window.addEventListener('resize', () => {
 });
 
 class Racer {
-    constructor({ tintHex = 0x111318, pos, isPlayer = false, skill = 1 }) {
+    constructor({ carType = 'bugatti-red', pos, isPlayer = false, skill = 1 }) {
+        this.carType = carType;
         this.isPlayer = isPlayer;
-        const model = createCarContainer(tintHex);
+        const model = createCarContainer(carType);
         this.mesh = model.mesh;
         this.flame = model.flame;
 
@@ -611,21 +806,65 @@ class Racer {
         this.mesh.rotation.y = this.angle;
 
         this.speed = 0;
-        this.baseMaxSpeed = 1.24 * skill;
+        const f1Bonus = (carType === 'ferrari-f1') ? 1.07 : 1.0;
+        this.baseMaxSpeed = 1.24 * skill * f1Bonus;
         this.lap = 1;
         this.waypoint = 1;
         this.progress = 0;
         this.finished = false;
 
+        this.hp = 100;
+        this.exploded = false;
         this.tire = 100;
         this.boost = 0;
         this.isBoosting = false;
         this.boostTimer = 0;
         this.pitTimer = 0;
         this.isBraking = false;
+        this.collisionCooldown = 0;
+    }
+
+    getMainColorHex() {
+        if (this.carType === 'ferrari-f1') return 0xe10600;
+        if (this.carType === 'bugatti-blue') return 0x0284c7;
+        return 0xd91e18;
+    }
+
+    explode() {
+        if (this.exploded) return;
+        this.exploded = true;
+        this.speed = 0;
+        this.flame.visible = false;
+
+        // Làm thân xe cháy đen sém
+        this.mesh.traverse(obj => {
+            if (obj.isMesh && obj.material && !Array.isArray(obj.material) && obj.material.color) {
+                obj.material = obj.material.clone();
+                obj.material.color.setHex(0x18181b);
+            }
+        });
+
+        spawnCarExplosion(this.mesh.position, this.getMainColorHex());
+
+        if (this.isPlayer) {
+            cameraShake = 1.4;
+            setTimeout(() => {
+                finishRace(true);
+            }, 1400);
+        }
     }
 
     update() {
+        if (this.collisionCooldown > 0) this.collisionCooldown--;
+
+        if (this.exploded) {
+            // Bốc khói nhẹ sau khi xe nổ
+            if (Math.random() < 0.25) {
+                spawnSparks(this.mesh.position, 1);
+            }
+            return;
+        }
+
         if (this.finished) return;
 
         const tireGrip = this.tire < 30 ? 0.62 : (this.tire < 60 ? 0.86 : 1.0);
@@ -658,12 +897,11 @@ class Racer {
         this.mesh.position.x += Math.sin(this.angle) * this.speed;
         this.mesh.position.z += Math.cos(this.angle) * this.speed;
 
-        // Va chạm trượt dọc thanh lan can (giữ xe tuyệt đối không bị văng khỏi đường)
         this.handleGuardrailCollision();
         this.mesh.rotation.y = this.angle;
 
         if (Math.abs(this.speed) > 0.15) {
-            this.tire = Math.max(0, this.tire - 0.038);
+            this.tire = Math.max(0, this.tire - 0.036);
             if (!this.isBoosting && this.boost < 100) {
                 this.boost = Math.min(100, this.boost + 0.24);
             }
@@ -675,8 +913,9 @@ class Racer {
 
     updatePlayer(maxSpeed) {
         this.isBraking = false;
+        const accel = (this.carType === 'ferrari-f1') ? 0.031 : 0.026;
         if (keys['ArrowUp'] || keys['KeyW']) {
-            this.speed = Math.min(maxSpeed, this.speed + 0.026);
+            this.speed = Math.min(maxSpeed, this.speed + accel);
         } else if (keys['ArrowDown'] || keys['KeyS']) {
             this.isBraking = this.speed > 0.1;
             this.speed = Math.max(-maxSpeed * 0.35, this.speed - 0.045);
@@ -686,7 +925,8 @@ class Racer {
         }
 
         if (Math.abs(this.speed) > 0.03) {
-            const steer = 0.034 * (this.speed >= 0 ? 1 : -1);
+            const steerRate = (this.carType === 'ferrari-f1') ? 0.038 : 0.034;
+            const steer = steerRate * (this.speed >= 0 ? 1 : -1);
             if (keys['ArrowLeft'] || keys['KeyA']) this.angle += steer;
             if (keys['ArrowRight'] || keys['KeyD']) this.angle -= steer;
         }
@@ -720,15 +960,12 @@ class Racer {
         const px = this.mesh.position.x;
         const pz = this.mesh.position.z;
 
-        // 1. Nếu xe đang ở trong khu vực đường Pit (Z từ -147 đến -131, X từ -98 đến 98)
         if (pz > -148 && pz < -130.5 && Math.abs(px) < 98) {
-            // Chặn lan can ngoài của Pit (Z = -132)
             if (pz > -132.2) {
                 this.mesh.position.z = -132.2;
                 this.speed *= 0.9;
-                if (this.isPlayer && Math.abs(this.speed) > 0.25) spawnWallSparks(this.mesh.position);
+                if (this.isPlayer && Math.abs(this.speed) > 0.25) spawnSparks(this.mesh.position, 4);
             }
-            // Chặn lan can ngăn cách giữa Pit và đường chính (đoạn X từ -67 đến 67)
             if (pz < -145 && Math.abs(px) < 67) {
                 this.mesh.position.z = -145;
                 this.speed *= 0.9;
@@ -736,7 +973,6 @@ class Racer {
             return;
         }
 
-        // 2. Tìm đoạn đường gần nhất để giữ xe trong lòng 2 thanh lan can
         let closestIdx = 0;
         let minDistSq = Infinity;
         for (let i = 0; i < sampledTrackPoints.length - 1; i++) {
@@ -750,30 +986,24 @@ class Racer {
         const closestPt = sampledTrackPoints[closestIdx];
         const nextPt = sampledTrackPoints[(closestIdx + 1) % (sampledTrackPoints.length - 1)];
         const distFromCenter = Math.sqrt(minDistSq);
-
-        // Khoảng cách từ tim đường tới mặt trong thanh lan can (ROAD_WIDTH/2 + 1.8 - nửa chiều rộng xe)
         const maxInnerRadius = ROAD_WIDTH / 2 + 0.25;
 
-        // Cho phép lách qua 2 cửa mở vào/ra Pit
         const atPitGate = (pz < -147 && pz > -156 && ((px > -98 && px < -68) || (px > 68 && px < 98)));
         if (atPitGate) return;
 
         if (distFromCenter > maxInnerRadius) {
-            // Đẩy nhẹ xe áp sát mặt trong thanh lan can, không cho xuyên qua hoặc văng ra ngoài
             const pushDir = closestPt.clone().sub(this.mesh.position).normalize();
             this.mesh.position.addScaledVector(pushDir, distFromCenter - maxInnerRadius);
 
-            // Nắn hướng mũi xe trượt mượt dọc theo chiều thanh lan can
             const trackTangentAngle = Math.atan2(nextPt.x - closestPt.x, nextPt.z - closestPt.z);
             let angleDiff = trackTangentAngle - this.angle;
             while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
             while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
             this.angle += angleDiff * 0.22;
 
-            // Giảm nhẹ tốc độ do ma sát cọ lan can & bắn tia lửa
             this.speed *= 0.94;
             if (this.isPlayer && Math.abs(this.speed) > 0.3) {
-                spawnWallSparks(this.mesh.position);
+                spawnSparks(this.mesh.position, 4);
             }
         }
     }
@@ -786,6 +1016,7 @@ class Racer {
             pitStatus.classList.remove('hidden');
             if (this.pitTimer >= 80) {
                 this.tire = 100;
+                this.hp = 100;
                 this.pitTimer = 0;
                 pitStatus.classList.add('hidden');
             }
@@ -804,7 +1035,79 @@ class Racer {
                 this.lap++;
                 if (this.lap > TOTAL_LAPS) {
                     this.finished = true;
-                    if (this.isPlayer) finishRace();
+                    if (this.isPlayer) finishRace(false);
+                }
+            }
+        }
+    }
+}
+
+// Xử lý va chạm giữa các xe với nhau: tóe lửa + đẩy văng + nổ nếu tông cực mạnh
+function resolveCarCollisions(carList) {
+    if (!raceStarted) return;
+    const minSeparation = 3.6;
+
+    for (let i = 0; i < carList.length; i++) {
+        for (let j = i + 1; j < carList.length; j++) {
+            const a = carList[i];
+            const b = carList[j];
+
+            const diff = a.mesh.position.clone().sub(b.mesh.position);
+            diff.y = 0;
+            const dist = diff.length();
+
+            if (dist > 0.001 && dist < minSeparation) {
+                const normal = diff.normalize();
+                const overlap = minSeparation - dist;
+
+                // Tách 2 xe ra để không đè xuyên qua nhau
+                a.mesh.position.addScaledVector(normal, overlap * 0.52);
+                b.mesh.position.addScaledVector(normal, -overlap * 0.52);
+
+                // Tính vận tốc tương đối khi va chạm
+                const velA = new THREE.Vector3(Math.sin(a.angle) * a.speed, 0, Math.cos(a.angle) * a.speed);
+                const velB = new THREE.Vector3(Math.sin(b.angle) * b.speed, 0, Math.cos(b.angle) * b.speed);
+                const relVel = velA.sub(velB).length();
+
+                // Điểm va chạm nằm giữa 2 xe -> bắn tia lửa
+                const impactPoint = a.mesh.position.clone().add(b.mesh.position).multiplyScalar(0.5);
+                spawnSparks(impactPoint, relVel > 0.8 ? 16 : 8);
+
+                if (a.collisionCooldown === 0 || b.collisionCooldown === 0) {
+                    a.collisionCooldown = 14;
+                    b.collisionCooldown = 14;
+
+                    if (a.isPlayer || b.isPlayer) {
+                        soundFX.playCrash(Math.min(1.6, 0.7 + relVel));
+                        cameraShake = Math.max(cameraShake, Math.min(0.85, relVel * 0.55));
+                    }
+
+                    // Nếu va chạm cực mạnh (tông trực diện hoặc húc đuôi tốc độ cao / đang Boost) -> NỔ XE NGAY LẬP TỨC
+                    const isMassiveImpact = relVel > 1.38 || ((a.isBoosting || b.isBoosting) && relVel > 1.05);
+
+                    if (isMassiveImpact) {
+                        if (!a.exploded) {
+                            a.hp = 0;
+                            a.explode();
+                        }
+                        if (!b.exploded) {
+                            b.hp = 0;
+                            b.explode();
+                        }
+                    } else {
+                        // Va chạm vừa -> trừ độ bền HP và giảm tốc bật nảy
+                        const dmg = Math.round(relVel * 26);
+                        if (!a.exploded) {
+                            a.hp = Math.max(0, a.hp - dmg);
+                            a.speed *= 0.68;
+                            if (a.hp <= 0) a.explode();
+                        }
+                        if (!b.exploded) {
+                            b.hp = Math.max(0, b.hp - dmg);
+                            b.speed *= 0.68;
+                            if (b.hp <= 0) b.explode();
+                        }
+                    }
                 }
             }
         }
@@ -818,9 +1121,8 @@ function initRace() {
     buildCircuit();
     racers = [];
 
-    const playerTint = (selectedVariant === 'chiron-red') ? 0x16181f : 0x0b57b8;
     player = new Racer({
-        tintHex: playerTint,
+        carType: selectedCarType,
         pos: new THREE.Vector3(-105, 0, -164),
         isPlayer: true,
         skill: 1.03
@@ -832,12 +1134,16 @@ function initRace() {
         [-67, -164],  [-67, -176], [-48, -164],
         [-48, -176],  [-29, -164], [-29, -176]
     ];
-    const botTints = [0x2563eb, 0xdc2626, 0xeab308, 0x10b981, 0x8b5cf6, 0xf97316, 0x06b6d4, 0xec4899, 0x64748b];
+    const botTypes = [
+        'bugatti-blue', 'ferrari-f1', 'bugatti-red',
+        'bugatti-blue', 'ferrari-f1', 'bugatti-red',
+        'bugatti-blue', 'ferrari-f1', 'bugatti-red'
+    ];
 
     for (let i = 0; i < 9; i++) {
         const [gx, gz] = gridPositions[i];
         racers.push(new Racer({
-            tintHex: botTints[i],
+            carType: botTypes[i],
             pos: new THREE.Vector3(gx, 0, gz),
             isPlayer: false,
             skill: 0.90 + i * 0.012
@@ -861,6 +1167,14 @@ function updateTelemetryAndCamera() {
     const targetCam = player.mesh.position.clone().add(offset);
     camera.position.lerp(targetCam, cameraMode === 2 ? 0.5 : 0.16);
 
+    // Rung lắc camera khi va chạm hoặc nổ xe
+    if (cameraShake > 0.01) {
+        camera.position.x += (Math.random() - 0.5) * cameraShake;
+        camera.position.y += (Math.random() - 0.5) * cameraShake;
+        camera.position.z += (Math.random() - 0.5) * cameraShake;
+        cameraShake *= 0.88;
+    }
+
     const lookAtPt = player.mesh.position.clone();
     lookAtPt.y += lookHeight;
     if (cameraMode === 2) {
@@ -869,7 +1183,7 @@ function updateTelemetryAndCamera() {
     }
     camera.lookAt(lookAtPt);
 
-    const kmh = Math.round(Math.abs(player.speed) * 235);
+    const kmh = player.exploded ? 0 : Math.round(Math.abs(player.speed) * 235);
     const gear = kmh === 0 ? 'N' : Math.min(7, Math.floor(kmh / 42) + 1);
     const rpmDeg = Math.min(245, (kmh % 48) * 4.8 + (player.isBoosting ? 50 : 0));
 
@@ -878,24 +1192,30 @@ function updateTelemetryAndCamera() {
     rpmArc.style.background = `conic-gradient(#ef233c 0deg, #ef233c ${rpmDeg}deg, transparent ${rpmDeg}deg)`;
     indAbs.classList.toggle('active', player.isBraking);
 
-    engineAudio.update(Math.min(1, kmh / 320), player.isBoosting);
+    soundFX.updateEngine(Math.min(1, kmh / 320), player.isBoosting, !player.exploded);
 
     lapDisplay.innerHTML = `${Math.min(player.lap, TOTAL_LAPS)}<small>/${TOTAL_LAPS}</small>`;
     const sorted = [...racers].sort((a, b) => b.progress - a.progress);
     posDisplay.innerHTML = `${sorted.indexOf(player) + 1}<small>/10</small>`;
 
-    if (raceStarted) {
+    if (raceStarted && !player.exploded) {
         const elapsed = (performance.now() - raceStartTime) / 1000;
         const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
         const secs = (elapsed % 60).toFixed(1).padStart(4, '0');
         timeDisplay.textContent = `${mins}:${secs}`;
     }
 
+    const hpVal = Math.round(player.hp);
+    hpBar.style.width = `${hpVal}%`;
+    hpPct.textContent = `${hpVal}%`;
+    hpBar.style.background = hpVal > 55 ? '#f97316' : (hpVal > 25 ? '#eab308' : '#ef4444');
+
     const tireVal = Math.round(player.tire);
     tireBar.style.width = `${tireVal}%`;
     tirePct.textContent = `${tireVal}%`;
     tireBar.style.background = tireVal > 60 ? '#22c55e' : (tireVal > 30 ? '#eab308' : '#ef4444');
-    pitAlert.classList.toggle('hidden', tireVal > 30);
+
+    pitAlert.classList.toggle('hidden', (tireVal > 30 && hpVal > 35) || player.exploded);
 
     const boostVal = Math.round(player.boost);
     boostBar.style.width = `${boostVal}%`;
@@ -907,14 +1227,17 @@ function animate() {
     if (!gameRunning) return;
     requestAnimationFrame(animate);
     racers.forEach(r => r.update());
-    updateSparks();
+    resolveCarCollisions(racers);
+    updateParticles();
     updateTelemetryAndCamera();
     renderer.render(scene, camera);
 }
 
-function finishRace() {
+function finishRace(wasDestroyed = false) {
+    if (!gameRunning) return;
     gameRunning = false;
-    engineAudio.stop();
+    soundFX.stop();
+
     const sorted = [...racers].sort((a, b) => b.progress - a.progress);
     const rank = sorted.indexOf(player) + 1;
 
@@ -922,12 +1245,22 @@ function finishRace() {
     speedGauge.classList.add('hidden');
     pitAlert.classList.add('hidden');
     resultScreen.classList.remove('hidden');
-    document.getElementById('result-rank').textContent = `Vị trí chung cuộc: #${rank} / 10`;
-    document.getElementById('result-time').textContent = `Thời gian hoàn thành: ${timeDisplay.textContent}`;
+
+    if (wasDestroyed) {
+        document.getElementById('result-badge').textContent = 'VEHICLE DESTROYED';
+        document.getElementById('result-title').textContent = '💥 XE ĐÃ BỊ NỔ TUNG!';
+        document.getElementById('result-rank').textContent = 'Va chạm quá mạnh khiến xe phát nổ trên đường đua';
+        document.getElementById('result-time').textContent = `Thời gian trụ vững: ${timeDisplay.textContent}`;
+    } else {
+        document.getElementById('result-badge').textContent = 'RACE FINISHED';
+        document.getElementById('result-title').textContent = '🏁 KẾT QUẢ CHẶNG ĐUA';
+        document.getElementById('result-rank').textContent = `Vị trí chung cuộc: #${rank} / 10`;
+        document.getElementById('result-time').textContent = `Thời gian hoàn thành: ${timeDisplay.textContent}`;
+    }
 }
 
 startBtn.addEventListener('click', () => {
-    engineAudio.init();
+    soundFX.init();
     menuScreen.classList.add('hidden');
     topHud.classList.remove('hidden');
     speedGauge.classList.remove('hidden');
