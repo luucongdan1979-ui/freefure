@@ -3,27 +3,34 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bugatti Chiron & Grand Prix 3D</title>
+    <title>Bugatti & Ferrari F1 3D Grand Prix</title>
     <link rel="stylesheet" href="style.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 </head>
 <body>
-    <!-- Bảng thi đấu & Chọn xe -->
+    <!-- Bảng thi đấu & Chọn 3 dòng xe -->
     <div id="menu-screen" class="screen">
         <div class="board">
             <div class="badge">WORLD CIRCUIT CHAMPIONSHIP</div>
-            <h1>BUGATTI CHIRON GRAND PRIX</h1>
-            <p class="subtitle">3 Vòng đua | 1 Tay đua vs 9 Bot AI | Vật lý va chạm lan can & Pit Stop</p>
+            <h1>GRAND PRIX 3D RACING</h1>
+            <p class="subtitle">3 Vòng đua | 1 Tay đua vs 9 Bot AI | Va chạm tóe lửa & Nổ xe thực tế</p>
 
-            <div class="car-picker">
-                <button type="button" class="car-option active" data-car="chiron-red">
-                    <span class="car-title">BUGATTI DIVO / CHIRON (ĐEN - ĐỎ)</span>
-                    <span class="car-spec">Đen Carbon - Đỏ Cam | 1.500 HP</span>
+            <div class="car-picker three-cols">
+                <button type="button" class="car-option active" data-car="bugatti-red">
+                    <span class="car-tag red-silver">BUGATTI 1</span>
+                    <span class="car-title">BUGATTI ĐỎ BẠC</span>
+                    <span class="car-spec">bugati_divo.glb | Đỏ & Bạc</span>
                 </button>
-                <button type="button" class="car-option" data-car="chiron-blue">
-                    <span class="car-title">BUGATTI DIVO / CHIRON (XANH - ĐEN)</span>
-                    <span class="car-spec">Xanh Atlantic - Đen | 1.500 HP</span>
+                <button type="button" class="car-option" data-car="bugatti-blue">
+                    <span class="car-tag blue-silver">BUGATTI 2</span>
+                    <span class="car-title">BUGATTI XANH BIỂN BẠC</span>
+                    <span class="car-spec">bugati_divo.glb | Xanh Biển & Bạc</span>
+                </button>
+                <button type="button" class="car-option" data-car="ferrari-f1">
+                    <span class="car-tag ferrari-orig">FORMULA 1</span>
+                    <span class="car-title">FERRARI F1 (MÀU GỐC)</span>
+                    <span class="car-spec">f1kkk.glb | Giữ nguyên màu gốc</span>
                 </button>
             </div>
 
@@ -31,7 +38,7 @@
                 <div class="ctrl-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> hoặc <kbd>⬆️⬇️⬅️➡️</kbd> <span>Tăng ga, phanh lùi & đánh lái</span></div>
                 <div class="ctrl-row"><kbd>SPACE</kbd> <span>Kích hoạt Nitro Boost khi thanh năng lượng đạt 100%</span></div>
                 <div class="ctrl-row"><kbd>C</kbd> <span>Đổi góc nhìn Camera (Đuổi sát xe / Toàn cảnh / Mui xe)</span></div>
-                <div class="ctrl-row"><kbd>PIT</kbd> <span>Rẽ vào làn Pit bên trong đoạn thẳng xuất phát và dừng ở ô vàng để thay lốp</span></div>
+                <div class="ctrl-row"><kbd>💥</kbd> <span>Tránh tông tốc độ cao vào xe khác để không bị nổ xe; vào ô vàng Pit để sửa xe & thay lốp</span></div>
             </div>
 
             <button id="start-btn" type="button">VÀO ĐƯỜNG ĐUA</button>
@@ -59,6 +66,10 @@
         </div>
 
         <div class="hud-group">
+            <div class="telemetry-card bar-card">
+                <div class="bar-header"><span>ĐỘ BỀN XE (HP)</span><span id="hp-pct">100%</span></div>
+                <div class="progress-track"><div id="hp-bar" class="progress-fill hp"></div></div>
+            </div>
             <div class="telemetry-card bar-card">
                 <div class="bar-header"><span>ĐỘ BỀN LỐP</span><span id="tire-pct">100%</span></div>
                 <div class="progress-track"><div id="tire-bar" class="progress-fill tire"></div></div>
@@ -88,14 +99,14 @@
         </div>
     </div>
 
-    <div id="pit-alert" class="alert hidden">⚠️ LỐP ĐÃ MÒN! RẼ VÀO ĐƯỜNG PIT ĐỂ THAY LỐP MỚI</div>
-    <div id="pit-status" class="alert pit-ok hidden">🔧 ĐỘI KỸ THUẬT ĐANG THAY LỐP... GIỮ PHANH!</div>
+    <div id="pit-alert" class="alert hidden">⚠️ XE HƯ HẠI / LỐP MÒN! RẼ VÀO ĐƯỜNG PIT ĐỂ SỬA & THAY LỐP</div>
+    <div id="pit-status" class="alert pit-ok hidden">🔧 ĐỘI KỸ THUẬT ĐANG SỬA XE & THAY LỐP... GIỮ PHANH!</div>
 
     <!-- Bảng tổng kết -->
     <div id="result-screen" class="screen hidden">
         <div class="board">
-            <div class="badge">RACE FINISHED</div>
-            <h1>🏁 KẾT QUẢ CHẶNG ĐUA</h1>
+            <div id="result-badge" class="badge">RACE FINISHED</div>
+            <h1 id="result-title">🏁 KẾT QUẢ CHẶNG ĐUA</h1>
             <p id="result-rank" class="result-main">Vị trí chung cuộc: #1 / 10</p>
             <p id="result-time" class="subtitle">Tổng thời gian: 01:24.5</p>
             <button type="button" onclick="location.reload()">ĐUA LẠI CHẶNG MỚI</button>
