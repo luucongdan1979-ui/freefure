@@ -135,7 +135,6 @@ class SoundFX {
 
     playExplosion() {
         if (!this.initialized || !this.ctx) return;
-        // Tạo tiếng nổ trầm + nhiễu trắng
         const bufferSize = this.ctx.sampleRate * 0.9;
         const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
         const data = buffer.getChannelData(0);
@@ -258,7 +257,6 @@ function spawnSparks(pos, count = 8) {
 function spawnCarExplosion(pos, carColorHex = 0x222222) {
     soundFX.playExplosion();
 
-    // 1. Quả cầu lửa & khói đen bùng lên
     for (let i = 0; i < 28; i++) {
         const isFire = i < 16;
         const mat = new THREE.MeshBasicMaterial({
@@ -286,7 +284,6 @@ function spawnCarExplosion(pos, carColorHex = 0x222222) {
         particles.push(p);
     }
 
-    // 2. Các mảnh vỡ thân xe văng tung tóe
     const debrisMat = new THREE.MeshStandardMaterial({ color: carColorHex, metalness: 0.6, roughness: 0.3 });
     for (let i = 0; i < 18; i++) {
         const d = new THREE.Mesh(debrisGeo, debrisMat);
@@ -307,7 +304,6 @@ function spawnCarExplosion(pos, carColorHex = 0x222222) {
         particles.push(d);
     }
 
-    // 3. Tia lửa dày đặc
     spawnSparks(pos, 26);
 }
 
@@ -547,7 +543,6 @@ let divoTemplateScene = null;
 let ferrariF1TemplateScene = null;
 const pendingCarMounts = [];
 
-// Bảng phối màu hai tông (Two-tone) cho Bugatti: Đỏ Bạc & Xanh Nước Biển Bạc
 const BUGATTI_THEMES = {
     'bugatti-red': {
         primary: 0xd91e18,   // Đỏ ánh kim rực
@@ -561,52 +556,70 @@ const BUGATTI_THEMES = {
 
 function normalizeGLBModel(rawScene, carType) {
     const model = rawScene.clone(true);
-    let meshIndex = 0;
 
     model.traverse(obj => {
         if (obj.isMesh) {
             obj.castShadow = true;
             obj.receiveShadow = true;
 
-            // Nếu là Ferrari F1 (f1kkk.glb): GIỮ NGUYÊN 100% MÀU SƠN & VẬT LIỆU GỐC
+            // Ferrari F1: giữ nguyên 100% màu gốc của file f1kkk.glb
             if (carType === 'ferrari-f1') {
                 return;
             }
 
-            // Nếu là Bugatti 1 (Đỏ Bạc) hoặc Bugatti 2 (Xanh Nước Biển Bạc): Phối màu hai tông Đỏ/Xanh Biển + Bạc
             const theme = BUGATTI_THEMES[carType];
             if (theme && obj.material) {
                 const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-                const clonedMats = mats.map((m, idx) => {
+                const clonedMats = mats.map((m) => {
                     const mat = m.clone();
                     const matName = (mat.name || '').toLowerCase();
                     const objName = (obj.name || '').toLowerCase();
 
-                    // Bỏ qua lốp cao su đen & kính trong suốt
-                    const isTireOrGlass =
-                        matName.includes('tire') || matName.includes('tyre') || matName.includes('rubber') ||
-                        matName.includes('glass') || matName.includes('window') || mat.transparent;
+                    // Giữ nguyên lốp xe cao su tối màu & kính trong suốt
+                    const isTire =
+                        matName.includes('tire') || matName.includes('tyre') ||
+                        matName.includes('rubber') || objName.includes('tire') || objName.includes('wheel_rubber');
+                    const isGlass =
+                        matName.includes('glass') || matName.includes('window') ||
+                        matName.includes('windshield') || mat.transparent;
 
-                    if (!isTireOrGlass && mat.color) {
-                        const isAccentPart =
-                            matName.includes('silver') || matName.includes('chrome') || matName.includes('rim') ||
-                            matName.includes('wheel') || matName.includes('accent') || matName.includes('second') ||
-                            objName.includes('wing') || objName.includes('rim') || ((meshIndex + idx) % 3 === 1);
+                    if (isTire) {
+                        if (mat.color) mat.color.setHex(0x181a1f);
+                        if ('metalness' in mat) mat.metalness = 0.1;
+                        if ('roughness' in mat) mat.roughness = 0.85;
+                        return mat;
+                    }
 
-                        mat.color.setHex(isAccentPart ? theme.secondary : theme.primary);
-                        if ('metalness' in mat) mat.metalness = isAccentPart ? 0.88 : 0.68;
-                        if ('roughness' in mat) mat.roughness = isAccentPart ? 0.14 : 0.2;
+                    if (isGlass) {
+                        return mat;
+                    }
+
+                    // Phân biệt phần bạc nhỏ (mâm/viền/logo) vs thân xe chính (Đỏ hoặc Xanh nước biển)
+                    const isSilverAccent =
+                        matName.includes('rim') || matName.includes('chrome') ||
+                        matName.includes('silver') || matName.includes('badge') ||
+                        matName.includes('logo') || objName.includes('rim');
+
+                    if (mat.color) {
+                        if (isSilverAccent) {
+                            mat.color.setHex(theme.secondary);
+                            if ('metalness' in mat) mat.metalness = 0.85;
+                            if ('roughness' in mat) mat.roughness = 0.18;
+                        } else {
+                            // Phủ màu Đỏ hoặc Xanh nước biển chủ đạo lên toàn bộ thân xe
+                            mat.color.setHex(theme.primary);
+                            if ('metalness' in mat) mat.metalness = 0.45;
+                            if ('roughness' in mat) mat.roughness = 0.25;
+                        }
                     }
                     return mat;
                 });
 
                 obj.material = Array.isArray(obj.material) ? clonedMats : clonedMats[0];
-                meshIndex++;
             }
         }
     });
 
-    // Chuẩn hóa kích thước chiều dài ~6.8m và đặt bánh chạm đất y = 0
     const box = new THREE.Box3().setFromObject(model);
     const size = new THREE.Vector3();
     box.getSize(size);
@@ -630,7 +643,6 @@ function loadAllGLBModels() {
     if (!THREE.GLTFLoader) return;
     const loader = new THREE.GLTFLoader();
 
-    // 1. Nạp bugati_divo.glb
     loader.load(
         'bugati_divo.glb',
         (gltf) => {
@@ -641,7 +653,6 @@ function loadAllGLBModels() {
         (err) => console.warn('Chưa tải được bugati_divo.glb:', err)
     );
 
-    // 2. Nạp f1kkk.glb (Ferrari F1 giữ màu gốc)
     loader.load(
         'f1kkk.glb',
         (gltf) => {
@@ -685,8 +696,8 @@ function createFallbackBody(carType) {
     }
 
     const theme = BUGATTI_THEMES[carType] || BUGATTI_THEMES['bugatti-red'];
-    const primaryMat = new THREE.MeshStandardMaterial({ color: theme.primary, metalness: 0.72, roughness: 0.18 });
-    const silverMat = new THREE.MeshStandardMaterial({ color: theme.secondary, metalness: 0.88, roughness: 0.14 });
+    const primaryMat = new THREE.MeshStandardMaterial({ color: theme.primary, metalness: 0.45, roughness: 0.25 });
+    const silverMat = new THREE.MeshStandardMaterial({ color: theme.secondary, metalness: 0.85, roughness: 0.18 });
 
     const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 6.6), primaryMat);
     body.position.y = 0.72;
@@ -836,7 +847,6 @@ class Racer {
         this.speed = 0;
         this.flame.visible = false;
 
-        // Làm thân xe cháy đen sém
         this.mesh.traverse(obj => {
             if (obj.isMesh && obj.material && !Array.isArray(obj.material) && obj.material.color) {
                 obj.material = obj.material.clone();
@@ -858,7 +868,6 @@ class Racer {
         if (this.collisionCooldown > 0) this.collisionCooldown--;
 
         if (this.exploded) {
-            // Bốc khói nhẹ sau khi xe nổ
             if (Math.random() < 0.25) {
                 spawnSparks(this.mesh.position, 1);
             }
@@ -1042,7 +1051,6 @@ class Racer {
     }
 }
 
-// Xử lý va chạm giữa các xe với nhau: tóe lửa + đẩy văng + nổ nếu tông cực mạnh
 function resolveCarCollisions(carList) {
     if (!raceStarted) return;
     const minSeparation = 3.6;
@@ -1060,16 +1068,13 @@ function resolveCarCollisions(carList) {
                 const normal = diff.normalize();
                 const overlap = minSeparation - dist;
 
-                // Tách 2 xe ra để không đè xuyên qua nhau
                 a.mesh.position.addScaledVector(normal, overlap * 0.52);
                 b.mesh.position.addScaledVector(normal, -overlap * 0.52);
 
-                // Tính vận tốc tương đối khi va chạm
                 const velA = new THREE.Vector3(Math.sin(a.angle) * a.speed, 0, Math.cos(a.angle) * a.speed);
                 const velB = new THREE.Vector3(Math.sin(b.angle) * b.speed, 0, Math.cos(b.angle) * b.speed);
                 const relVel = velA.sub(velB).length();
 
-                // Điểm va chạm nằm giữa 2 xe -> bắn tia lửa
                 const impactPoint = a.mesh.position.clone().add(b.mesh.position).multiplyScalar(0.5);
                 spawnSparks(impactPoint, relVel > 0.8 ? 16 : 8);
 
@@ -1082,7 +1087,6 @@ function resolveCarCollisions(carList) {
                         cameraShake = Math.max(cameraShake, Math.min(0.85, relVel * 0.55));
                     }
 
-                    // Nếu va chạm cực mạnh (tông trực diện hoặc húc đuôi tốc độ cao / đang Boost) -> NỔ XE NGAY LẬP TỨC
                     const isMassiveImpact = relVel > 1.38 || ((a.isBoosting || b.isBoosting) && relVel > 1.05);
 
                     if (isMassiveImpact) {
@@ -1095,7 +1099,6 @@ function resolveCarCollisions(carList) {
                             b.explode();
                         }
                     } else {
-                        // Va chạm vừa -> trừ độ bền HP và giảm tốc bật nảy
                         const dmg = Math.round(relVel * 26);
                         if (!a.exploded) {
                             a.hp = Math.max(0, a.hp - dmg);
@@ -1167,7 +1170,6 @@ function updateTelemetryAndCamera() {
     const targetCam = player.mesh.position.clone().add(offset);
     camera.position.lerp(targetCam, cameraMode === 2 ? 0.5 : 0.16);
 
-    // Rung lắc camera khi va chạm hoặc nổ xe
     if (cameraShake > 0.01) {
         camera.position.x += (Math.random() - 0.5) * cameraShake;
         camera.position.y += (Math.random() - 0.5) * cameraShake;
