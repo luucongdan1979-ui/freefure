@@ -342,7 +342,7 @@ function updateParticles() {
 }
 
 // ============================================================================
-// 5. ĐƯỜNG ĐUA, THANH LAN CAN THÉP CHỐNG VĂNG, KHÁN ĐÀI & PIT LANE
+// 5. ĐƯỜNG ĐUA, MAP 3D (map_tk.glb), LAN CAN, ĐÈN & CÂY VEN ĐƯỜNG
 // ============================================================================
 const trackPoints = [
     new THREE.Vector3(0, 0, -170),
@@ -360,6 +360,7 @@ const trackCurve = new THREE.CatmullRomCurve3(trackPoints, true);
 const pitStopPos = new THREE.Vector3(0, 0, -138);
 const ROAD_WIDTH = 40;
 let sampledTrackPoints = [];
+let trackMapGroup = null;
 
 function buildGuardrailSegment(parentPos, angle, dist, offsetX, railMat, postMat, reflectorMat, drawPost) {
     const lowerBeam = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.42, dist + 1.25), railMat);
@@ -397,20 +398,100 @@ function buildGuardrailSegment(parentPos, angle, dist, offsetX, railMat, postMat
     }
 }
 
+function addTracksideProps(midX, midZ, angle, side, postSteelMat) {
+    const propGroup = new THREE.Group();
+    propGroup.position.set(midX, 0, midZ);
+    propGroup.rotation.y = angle;
+
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 9.5, 8), postSteelMat);
+    pole.position.set(side * (ROAD_WIDTH / 2 + 4.8), 4.75, 0);
+    pole.castShadow = true;
+    propGroup.add(pole);
+
+    const lampHead = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 0.35, 0.65),
+        new THREE.MeshBasicMaterial({ color: 0xfffbeb })
+    );
+    lampHead.position.set(side * (ROAD_WIDTH / 2 + 4.0), 9.4, 0);
+    propGroup.add(lampHead);
+
+    const treeDist = ROAD_WIDTH / 2 + 12 + ((Math.abs(Math.round(midX + midZ)) % 7) * 1.4);
+    const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.35, 0.55, 2.8, 7),
+        new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 })
+    );
+    trunk.position.set(side * treeDist, 1.4, 0);
+    trunk.castShadow = true;
+    propGroup.add(trunk);
+
+    const crown = new THREE.Mesh(
+        new THREE.ConeGeometry(2.4, 5.5, 8),
+        new THREE.MeshStandardMaterial({ color: 0x2d6a32, roughness: 0.85 })
+    );
+    crown.position.set(side * treeDist, 5.1, 0);
+    crown.castShadow = true;
+    propGroup.add(crown);
+
+    scene.add(propGroup);
+}
+
+function loadCustomTrackMapGLB() {
+    if (!THREE.GLTFLoader) return;
+    const loader = new THREE.GLTFLoader();
+
+    loader.load(
+        'map_tk.glb',
+        (gltf) => {
+            if (trackMapGroup) {
+                scene.remove(trackMapGroup);
+            }
+            const raw = gltf.scene;
+            raw.traverse(obj => {
+                if (obj.isMesh) {
+                    obj.castShadow = true;
+                    obj.receiveShadow = true;
+                }
+            });
+
+            const box = new THREE.Box3().setFromObject(raw);
+            const size = new THREE.Vector3();
+            box.getSize(size);
+            const maxDim = Math.max(size.x, size.z) || 1;
+            const scale = 540 / maxDim;
+            raw.scale.multiplyScalar(scale);
+
+            const scaledBox = new THREE.Box3().setFromObject(raw);
+            const center = new THREE.Vector3();
+            scaledBox.getCenter(center);
+            raw.position.x -= center.x;
+            raw.position.z -= center.z;
+            raw.position.y -= scaledBox.min.y;
+
+            trackMapGroup = new THREE.Group();
+            trackMapGroup.add(raw);
+            scene.add(trackMapGroup);
+        },
+        undefined,
+        (err) => console.warn('Chưa tải được map_tk.glb:', err)
+    );
+}
+
 function buildCircuit() {
     const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(2000, 2000),
+        new THREE.PlaneGeometry(2200, 2200),
         new THREE.MeshStandardMaterial({ map: createGrassTexture(), roughness: 0.95 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
 
+    loadCustomTrackMapGLB();
+
     sampledTrackPoints = trackCurve.getSpacedPoints(400);
     const asphaltMat = new THREE.MeshStandardMaterial({
         map: createAsphaltTexture(),
-        roughness: 0.82,
-        metalness: 0.08
+        roughness: 0.78,
+        metalness: 0.12
     });
     const whiteLineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
     const railSteelMat = new THREE.MeshStandardMaterial({ color: 0xd8dee9, metalness: 0.82, roughness: 0.25 });
@@ -469,6 +550,10 @@ function buildCircuit() {
                     reflMat,
                     i % 2 === 0
                 );
+            }
+
+            if (i % 24 === 0) {
+                addTracksideProps(midX, midZ, angle, side, postSteelMat);
             }
         });
     }
@@ -550,7 +635,6 @@ const pendingCarMounts = [];
 function normalizeGLBModel(rawScene) {
     const model = rawScene.clone(true);
 
-    // Giữ nguyên 100% vật liệu, texture và màu sơn gốc của tất cả file .glb
     model.traverse(obj => {
         if (obj.isMesh) {
             obj.castShadow = true;
@@ -558,7 +642,6 @@ function normalizeGLBModel(rawScene) {
         }
     });
 
-    // Tự động chuẩn hóa chiều dài xe ~6.8m và đặt bánh chạm đất y = 0
     const box = new THREE.Box3().setFromObject(model);
     const size = new THREE.Vector3();
     box.getSize(size);
