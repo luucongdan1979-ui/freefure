@@ -537,89 +537,24 @@ function buildCircuit() {
 }
 
 // ============================================================================
-// 6. NẠP FILE MÔ HÌNH 3D: bugati_divo.glb (ĐỎ BẠC / XANH BIỂN BẠC) & f1kkk.glb (GIỮ MÀU GỐC)
+// 6. NẠP FILE MÔ HÌNH 3D: bugati_divo.glb & f1kkk.glb (GIỮ NGUYÊN MÀU GỐC)
 // ============================================================================
 let divoTemplateScene = null;
 let ferrariF1TemplateScene = null;
 const pendingCarMounts = [];
 
-const BUGATTI_THEMES = {
-    'bugatti-red': {
-        primary: 0xd91e18,   // Đỏ ánh kim rực
-        secondary: 0xd8dee9  // Bạc kim loại sáng
-    },
-    'bugatti-blue': {
-        primary: 0x0284c7,   // Xanh nước biển ánh kim
-        secondary: 0xe2e8f0  // Bạc kim loại sáng
-    }
-};
-
-function normalizeGLBModel(rawScene, carType) {
+function normalizeGLBModel(rawScene) {
     const model = rawScene.clone(true);
 
+    // Giữ nguyên 100% vật liệu, texture và màu sơn gốc của cả Bugatti Divo và Ferrari F1
     model.traverse(obj => {
         if (obj.isMesh) {
             obj.castShadow = true;
             obj.receiveShadow = true;
-
-            // Ferrari F1: giữ nguyên 100% màu gốc của file f1kkk.glb
-            if (carType === 'ferrari-f1') {
-                return;
-            }
-
-            const theme = BUGATTI_THEMES[carType];
-            if (theme && obj.material) {
-                const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-                const clonedMats = mats.map((m) => {
-                    const mat = m.clone();
-                    const matName = (mat.name || '').toLowerCase();
-                    const objName = (obj.name || '').toLowerCase();
-
-                    // Giữ nguyên lốp xe cao su tối màu & kính trong suốt
-                    const isTire =
-                        matName.includes('tire') || matName.includes('tyre') ||
-                        matName.includes('rubber') || objName.includes('tire') || objName.includes('wheel_rubber');
-                    const isGlass =
-                        matName.includes('glass') || matName.includes('window') ||
-                        matName.includes('windshield') || mat.transparent;
-
-                    if (isTire) {
-                        if (mat.color) mat.color.setHex(0x181a1f);
-                        if ('metalness' in mat) mat.metalness = 0.1;
-                        if ('roughness' in mat) mat.roughness = 0.85;
-                        return mat;
-                    }
-
-                    if (isGlass) {
-                        return mat;
-                    }
-
-                    // Phân biệt phần bạc nhỏ (mâm/viền/logo) vs thân xe chính (Đỏ hoặc Xanh nước biển)
-                    const isSilverAccent =
-                        matName.includes('rim') || matName.includes('chrome') ||
-                        matName.includes('silver') || matName.includes('badge') ||
-                        matName.includes('logo') || objName.includes('rim');
-
-                    if (mat.color) {
-                        if (isSilverAccent) {
-                            mat.color.setHex(theme.secondary);
-                            if ('metalness' in mat) mat.metalness = 0.85;
-                            if ('roughness' in mat) mat.roughness = 0.18;
-                        } else {
-                            // Phủ màu Đỏ hoặc Xanh nước biển chủ đạo lên toàn bộ thân xe
-                            mat.color.setHex(theme.primary);
-                            if ('metalness' in mat) mat.metalness = 0.45;
-                            if ('roughness' in mat) mat.roughness = 0.25;
-                        }
-                    }
-                    return mat;
-                });
-
-                obj.material = Array.isArray(obj.material) ? clonedMats : clonedMats[0];
-            }
         }
     });
 
+    // Tự động chuẩn hóa chiều dài xe ~6.8m và đặt bánh chạm đất y = 0
     const box = new THREE.Box3().setFromObject(model);
     const size = new THREE.Vector3();
     box.getSize(size);
@@ -670,7 +605,7 @@ function flushPendingMounts() {
         if (m.carType === 'ferrari-f1' && ferrariF1TemplateScene) {
             m.applyLoadedModel(ferrariF1TemplateScene);
             pendingCarMounts.splice(i, 1);
-        } else if (m.carType !== 'ferrari-f1' && divoTemplateScene) {
+        } else if (m.carType === 'bugatti-divo' && divoTemplateScene) {
             m.applyLoadedModel(divoTemplateScene);
             pendingCarMounts.splice(i, 1);
         }
@@ -695,16 +630,15 @@ function createFallbackBody(carType) {
         return group;
     }
 
-    const theme = BUGATTI_THEMES[carType] || BUGATTI_THEMES['bugatti-red'];
-    const primaryMat = new THREE.MeshStandardMaterial({ color: theme.primary, metalness: 0.45, roughness: 0.25 });
-    const silverMat = new THREE.MeshStandardMaterial({ color: theme.secondary, metalness: 0.85, roughness: 0.18 });
+    const divoBlue = new THREE.MeshStandardMaterial({ color: 0x0b57b8, metalness: 0.65, roughness: 0.2 });
+    const darkCarbon = new THREE.MeshStandardMaterial({ color: 0x181b24, metalness: 0.4, roughness: 0.4 });
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 6.6), primaryMat);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 6.6), divoBlue);
     body.position.y = 0.72;
     body.castShadow = true;
     group.add(body);
 
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.52, 2.8), silverMat);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.52, 2.8), darkCarbon);
     roof.position.set(0, 1.38, -0.2);
     group.add(roof);
 
@@ -732,13 +666,13 @@ function createCarContainer(carType) {
         carType,
         applyLoadedModel(rawScene) {
             modelSlot.clear();
-            modelSlot.add(normalizeGLBModel(rawScene, carType));
+            modelSlot.add(normalizeGLBModel(rawScene));
         }
     };
 
     if (carType === 'ferrari-f1' && ferrariF1TemplateScene) {
         mountObj.applyLoadedModel(ferrariF1TemplateScene);
-    } else if (carType !== 'ferrari-f1' && divoTemplateScene) {
+    } else if (carType === 'bugatti-divo' && divoTemplateScene) {
         mountObj.applyLoadedModel(divoTemplateScene);
     } else {
         pendingCarMounts.push(mountObj);
@@ -774,7 +708,7 @@ const indAbs = document.getElementById('ind-abs');
 const pitAlert = document.getElementById('pit-alert');
 const pitStatus = document.getElementById('pit-status');
 
-let selectedCarType = 'bugatti-red';
+let selectedCarType = 'bugatti-divo';
 let gameRunning = false;
 let raceStarted = false;
 let raceStartTime = 0;
@@ -805,7 +739,7 @@ window.addEventListener('resize', () => {
 });
 
 class Racer {
-    constructor({ carType = 'bugatti-red', pos, isPlayer = false, skill = 1 }) {
+    constructor({ carType = 'bugatti-divo', pos, isPlayer = false, skill = 1 }) {
         this.carType = carType;
         this.isPlayer = isPlayer;
         const model = createCarContainer(carType);
@@ -836,9 +770,7 @@ class Racer {
     }
 
     getMainColorHex() {
-        if (this.carType === 'ferrari-f1') return 0xe10600;
-        if (this.carType === 'bugatti-blue') return 0x0284c7;
-        return 0xd91e18;
+        return (this.carType === 'ferrari-f1') ? 0xe10600 : 0x0284c7;
     }
 
     explode() {
@@ -1138,9 +1070,9 @@ function initRace() {
         [-48, -176],  [-29, -164], [-29, -176]
     ];
     const botTypes = [
-        'bugatti-blue', 'ferrari-f1', 'bugatti-red',
-        'bugatti-blue', 'ferrari-f1', 'bugatti-red',
-        'bugatti-blue', 'ferrari-f1', 'bugatti-red'
+        'bugatti-divo', 'ferrari-f1', 'bugatti-divo',
+        'ferrari-f1',   'bugatti-divo', 'ferrari-f1',
+        'bugatti-divo', 'ferrari-f1', 'bugatti-divo'
     ];
 
     for (let i = 0; i < 9; i++) {
