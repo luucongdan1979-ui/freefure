@@ -9,7 +9,7 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 </head>
 <body>
-    <!-- Màn hình chính gọn gàng: khởi đầu chỉ hiển thị 2 mục XE và NGƯỜI -->
+    <!-- Màn hình chính: khởi đầu chỉ hiển thị 3 mục NGƯỜI, XE và MŨ -->
     <div id="menu-screen" class="screen">
         <div class="board">
             <div class="header-block">
@@ -18,27 +18,42 @@
                 <p class="subtitle">3 Vòng đua • 10 Tay đua có người lái • Khán đài cổ vũ trực tiếp</p>
             </div>
 
-            <!-- 2 nút chính ban đầu -->
+            <!-- 3 nút chính: NGƯỜI, XE, MŨ -->
             <div class="main-tabs">
+                <button type="button" class="main-tab" data-tab="driver">
+                    <span class="tab-icon">🧑</span>
+                    <span>NGƯỜI</span>
+                </button>
                 <button type="button" class="main-tab" data-tab="car">
                     <span class="tab-icon">🏎️</span>
                     <span>XE</span>
                 </button>
-                <button type="button" class="main-tab" data-tab="driver">
-                    <span class="tab-icon">🪖</span>
-                    <span>NGƯỜI</span>
+                <button type="button" class="main-tab" data-tab="hat">
+                    <span class="tab-icon">🧢</span>
+                    <span>MŨ</span>
                 </button>
             </div>
 
-            <!-- Banner xác nhận gọn 1 lần sau khi chọn -->
+            <!-- Dòng xác nhận hiện 1 lần khi chọn xong -->
             <div id="selection-confirmation" class="selection-banner hidden">
-                Đã chọn: <strong id="confirmed-summary">BUGATTI DIVO • MAX VERSTAPPEN (ĐỘI MŨ REDBULL)</strong>
+                Đã chọn: <strong id="confirmed-summary">MAX VERSTAPPEN • BUGATTI DIVO • ĐỘI MŨ REDBULL</strong>
             </div>
 
             <div class="garage-layout">
-                <!-- Ngăn tùy chọn: chỉ hiện khi bấm XE hoặc NGƯỜI -->
+                <!-- Ngăn tùy chọn: chỉ mở khi bấm NGƯỜI, XE hoặc MŨ -->
                 <div id="option-column" class="option-column hidden">
-                    <!-- Danh sách XE -->
+                    <!-- Mục NGƯỜI -->
+                    <div id="panel-driver" class="tab-panel hidden">
+                        <div class="panel-heading">CHỌN NGƯỜI CHƠI</div>
+                        <div class="sub-list">
+                            <button type="button" class="driver-option active" data-driver="max-verstappen">
+                                <span class="car-title">MAX VERSTAPPEN</span>
+                                <span class="car-spec">Chưa đội mũ: concak.glb • Đội mũ RedBull: vuiqs.glb</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Mục XE -->
                     <div id="panel-car" class="tab-panel hidden">
                         <div class="panel-heading">CHỌN XE ĐUA</div>
                         <div class="car-picker">
@@ -65,38 +80,26 @@
                         </div>
                     </div>
 
-                    <!-- Danh sách NGƯỜI: Max Verstappen + Đội/Tháo mũ RedBull -->
-                    <div id="panel-driver" class="tab-panel hidden">
-                        <div class="sub-section">
-                            <div class="panel-heading">TAY ĐUA</div>
-                            <div class="sub-list">
-                                <button type="button" class="driver-option active" data-driver="max-verstappen">
-                                    <span class="car-title">MAX VERSTAPPEN</span>
-                                    <span class="car-spec">Tháo mũ: ditmemay.glb • Đội mũ RedBull: vuiqs.glb</span>
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="sub-section">
-                            <div class="panel-heading">MŨ REDBULL</div>
-                            <div class="sub-list hat-grid">
-                                <button type="button" class="hat-option active" data-hat="redbull-hat">
-                                    <span class="car-title">ĐỘI MŨ REDBULL</span>
-                                    <span class="car-spec">vuiqs.glb</span>
-                                </button>
-                                <button type="button" class="hat-option" data-hat="none">
-                                    <span class="car-title">THÁO MŨ REDBULL</span>
-                                    <span class="car-spec">ditmemay.glb</span>
-                                </button>
-                            </div>
+                    <!-- Mục MŨ -->
+                    <div id="panel-hat" class="tab-panel hidden">
+                        <div class="panel-heading">CHỌN MŨ REDBULL CHO MAX</div>
+                        <div class="sub-list hat-grid">
+                            <button type="button" class="hat-option active" data-hat="redbull-hat">
+                                <span class="car-title">ĐỘI MŨ REDBULL</span>
+                                <span class="car-spec">vuiqs.glb</span>
+                            </button>
+                            <button type="button" class="hat-option" data-hat="none">
+                                <span class="car-title">CHƯA ĐỘI MŨ</span>
+                                <span class="car-spec">concak.glb</span>
+                            </button>
                         </div>
                     </div>
                 </div>
 
-                <!-- Khung 3D hiển thị cả XE và NGƯỜI đã chọn -->
+                <!-- Khung 3D hiển thị cả XE và NGƯỜI/MŨ đã chọn -->
                 <div class="preview-column">
                     <div class="preview-header">
-                        <span id="preview-title">XE & NGƯỜI ĐÃ CHỌN</span>
+                        <span id="preview-title">MAX VERSTAPPEN • BUGATTI DIVO • ĐỘI MŨ REDBULL</span>
                         <span class="preview-hint">Kéo để xoay 360°</span>
                     </div>
                     <div id="preview-canvas-container"></div>
