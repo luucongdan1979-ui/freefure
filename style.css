@@ -41,7 +41,7 @@ body {
     border-top: 4px solid #38bdf8;
     border-radius: 20px;
     padding: 22px 26px;
-    max-width: 920px;
+    max-width: 940px;
     width: 100%;
     text-align: center;
     box-shadow: 0 28px 70px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.14);
@@ -84,11 +84,11 @@ body {
     font-size: 12.5px;
 }
 
-/* 2 mục lớn ban đầu: XE & NGƯỜI */
+/* 3 mục chính: NGƯỜI, XE, MŨ */
 .main-tabs {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 14px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
     margin-bottom: 12px;
 }
 
@@ -97,17 +97,17 @@ body {
     border: 2px solid #2b4475;
     border-bottom-width: 4px;
     border-radius: 14px;
-    padding: 14px 18px;
-    font-size: 16px;
+    padding: 13px 16px;
+    font-size: 15.5px;
     font-weight: 900;
-    letter-spacing: 1.4px;
+    letter-spacing: 1.3px;
     color: #e2e8f0;
     cursor: pointer;
     transition: all 0.2s ease;
     display: flex;
     justify-content: center;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
 }
 
 .main-tab:hover {
@@ -126,7 +126,7 @@ body {
 }
 
 .tab-icon {
-    font-size: 20px;
+    font-size: 19px;
 }
 
 /* Dòng xác nhận hiện 1 lần khi chọn xong */
@@ -177,14 +177,6 @@ body {
     letter-spacing: 1.2px;
     color: #7dd3fc;
     margin-bottom: 9px;
-}
-
-.sub-section {
-    margin-bottom: 12px;
-}
-
-.sub-section:last-child {
-    margin-bottom: 0;
 }
 
 .sub-list {
@@ -278,7 +270,6 @@ body {
     color: #94a3b8;
 }
 
-/* Khung xem trước 3D hiển thị cả XE và NGƯỜI */
 .preview-column {
     background: radial-gradient(circle at 50% 25%, #1e3a5f, #080d18);
     border: 1.5px solid rgba(125, 211, 252, 0.3);
