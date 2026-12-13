@@ -659,7 +659,7 @@ function buildCircuit() {
 }
 
 // ============================================================================
-// 6. NẠP FILE MÔ HÌNH 3D: XE, MAX (ditmemay.glb), MŨ REDBULL (rb.glb) & COMBO (kkkkk.glb)
+// 6. NẠP FILE MÔ HÌNH 3D: XE, MAX THÁO MŨ (ditmemay.glb) & MAX ĐỘI MŨ REDBULL (vuiqs.glb)
 // ============================================================================
 const glbTemplates = {
     'bugatti-divo': null,
@@ -668,7 +668,7 @@ const glbTemplates = {
     'redbull-f1': null,
     'max-verstappen': null,
     'redbull-hat': null,
-    'max-redbull-combo': null
+    'max-redbull': null
 };
 
 const pendingCarMounts = [];
@@ -714,7 +714,7 @@ function loadAllGLBModels() {
         'redbull-f1': 'redbull.glb',
         'max-verstappen': 'ditmemay.glb',
         'redbull-hat': 'rb.glb',
-        'max-redbull-combo': 'kkkkk.glb'
+        'max-redbull': 'vuiqs.glb'
     };
 
     Object.entries(modelFiles).forEach(([key, fileName]) => {
@@ -740,10 +740,7 @@ function flushPendingMounts() {
         }
     }
     for (let i = pendingDriverMounts.length - 1; i >= 0; i--) {
-        const m = pendingDriverMounts[i];
-        if (glbTemplates['max-redbull-combo'] || glbTemplates[m.driverType] || glbTemplates['redbull-hat']) {
-            m.renderCurrent();
-        }
+        pendingDriverMounts[i].renderCurrent();
     }
 }
 
@@ -786,12 +783,10 @@ function createFallbackBody(carType) {
     return group;
 }
 
-function createFallbackDriverWithRedBullHat() {
+function createFallbackDriver(withRedBullHat = false) {
     const group = new THREE.Group();
     const suitMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.5 });
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.6 });
-    const capMat = new THREE.MeshStandardMaterial({ color: 0x172554, metalness: 0.2, roughness: 0.45 });
-    const brimMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
 
     const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 1.15, 12), suitMat);
     torso.position.y = 0.65;
@@ -801,52 +796,58 @@ function createFallbackDriverWithRedBullHat() {
     head.position.y = 1.52;
     group.add(head);
 
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), capMat);
-    dome.position.set(0, 1.62, 0.04);
-    group.add(dome);
-
-    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.05, 0.44), brimMat);
-    brim.position.set(0, 1.62, 0.32);
-    group.add(brim);
+    if (withRedBullHat) {
+        const capMat = new THREE.MeshStandardMaterial({ color: 0x172554, metalness: 0.2, roughness: 0.45 });
+        const brimMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), capMat);
+        dome.position.set(0, 1.62, 0.04);
+        group.add(dome);
+        const brim = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.05, 0.44), brimMat);
+        brim.position.set(0, 1.62, 0.32);
+        group.add(brim);
+    }
 
     return group;
 }
 
-// Xây model Max Verstappen đội mũ RedBull từ kkkkk.glb (hoặc ghép ditmemay.glb + rb.glb dự phòng)
-function buildMaxWithRedBullHatModel(targetSize = 1.95) {
-    const holder = new THREE.Group();
+function buildMaxCharacterModel(hatType, targetSize = 2.35) {
+    const wearingRedBullHat = (hatType === 'redbull-hat');
 
-    if (glbTemplates['max-redbull-combo']) {
-        holder.add(normalizeGLBModel(glbTemplates['max-redbull-combo'], targetSize));
-        return holder;
+    if (wearingRedBullHat) {
+        if (glbTemplates['max-redbull']) {
+            return normalizeGLBModel(glbTemplates['max-redbull'], targetSize);
+        }
+        const fallbackGroup = new THREE.Group();
+        if (glbTemplates['max-verstappen']) {
+            const baseDriver = normalizeGLBModel(glbTemplates['max-verstappen'], targetSize);
+            fallbackGroup.add(baseDriver);
+            if (glbTemplates['redbull-hat']) {
+                const box = new THREE.Box3().setFromObject(baseDriver);
+                const topY = isFinite(box.max.y) ? box.max.y : targetSize;
+                const hatModel = normalizeGLBModel(glbTemplates['redbull-hat'], targetSize * 0.36);
+                hatModel.position.set(0, topY - 0.05, 0.06);
+                fallbackGroup.add(hatModel);
+            }
+            return fallbackGroup;
+        }
+        return createFallbackDriver(true);
     }
 
     if (glbTemplates['max-verstappen']) {
-        const driverModel = normalizeGLBModel(glbTemplates['max-verstappen'], targetSize);
-        holder.add(driverModel);
-
-        if (glbTemplates['redbull-hat']) {
-            const box = new THREE.Box3().setFromObject(driverModel);
-            const topY = isFinite(box.max.y) ? box.max.y : targetSize;
-            const hatModel = normalizeGLBModel(glbTemplates['redbull-hat'], targetSize * 0.38);
-            hatModel.position.set(0, topY - 0.06, 0.05);
-            holder.add(hatModel);
-        }
-        return holder;
+        return normalizeGLBModel(glbTemplates['max-verstappen'], targetSize);
     }
 
-    holder.add(createFallbackDriverWithRedBullHat());
-    return holder;
+    return createFallbackDriver(false);
 }
 
-function createDriverWithHat(driverType, hatType, targetSize = 1.95) {
+function createDriverWithHat(driverType, hatType, targetSize = 2.35) {
     const driverRoot = new THREE.Group();
     const mountObj = {
         driverType,
         hatType,
         renderCurrent() {
             driverRoot.clear();
-            driverRoot.add(buildMaxWithRedBullHatModel(targetSize));
+            driverRoot.add(buildMaxCharacterModel(this.hatType, targetSize));
         }
     };
 
@@ -896,7 +897,7 @@ function createCarContainer(carType, options = {}) {
 }
 
 // ============================================================================
-// 6B. XEM TRƯỚC 3D XOAY 360 ĐỘ TRÊN MÀN HÌNH CHÍNH (XE / NGƯỜI & MŨ)
+// 6B. XEM TRƯỚC 3D XOAY 360 ĐỘ TRÊN MÀN HÌNH CHÍNH (PHÓNG TO RÕ NÉT)
 // ============================================================================
 const previewContainer = document.getElementById('preview-canvas-container');
 const previewTitle = document.getElementById('preview-title');
@@ -917,7 +918,8 @@ const driverLabels = {
     'max-verstappen': 'MAX VERSTAPPEN'
 };
 const hatLabels = {
-    'redbull-hat': 'MŨ REDBULL (kkkkk.glb)'
+    'none': 'THÁO MŨ (ditmemay.glb)',
+    'redbull-hat': 'ĐỘI MŨ REDBULL (vuiqs.glb)'
 };
 
 let previewScene = null;
@@ -927,8 +929,8 @@ let previewSubject = null;
 let isDraggingPreview = false;
 let prevPointerX = 0;
 let prevPointerY = 0;
-let previewRotY = 0.55;
-let previewRotX = 0.12;
+let previewRotY = 0.45;
+let previewRotX = 0.08;
 
 function initPreview3D() {
     if (!previewContainer) return;
@@ -936,10 +938,10 @@ function initPreview3D() {
     previewScene.background = new THREE.Color(0x0f172a);
     previewScene.environment = scene.environment;
 
-    const w = Math.max(240, previewContainer.clientWidth || 360);
-    const h = Math.max(170, previewContainer.clientHeight || 195);
-    previewCamera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
-    previewCamera.position.set(0, 2.2, 8.5);
+    const w = Math.max(260, previewContainer.clientWidth || 440);
+    const h = Math.max(220, previewContainer.clientHeight || 270);
+    previewCamera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+    previewCamera.position.set(0, 1.9, 6.8);
     previewCamera.lookAt(0, 0.9, 0);
 
     previewRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -949,11 +951,11 @@ function initPreview3D() {
     previewContainer.innerHTML = '';
     previewContainer.appendChild(previewRenderer.domElement);
 
-    const pLight1 = new THREE.DirectionalLight(0xffffff, 1.4);
+    const pLight1 = new THREE.DirectionalLight(0xffffff, 1.45);
     pLight1.position.set(5, 8, 6);
     previewScene.add(pLight1);
 
-    const pLight2 = new THREE.AmbientLight(0x93c5fd, 0.7);
+    const pLight2 = new THREE.AmbientLight(0x93c5fd, 0.75);
     previewScene.add(pLight2);
 
     const grid = new THREE.GridHelper(10, 10, 0x334155, 0x1e293b);
@@ -985,8 +987,8 @@ function initPreview3D() {
 
     window.addEventListener('resize', () => {
         if (!previewRenderer || !previewCamera || !previewContainer) return;
-        const nw = Math.max(240, previewContainer.clientWidth || 360);
-        const nh = Math.max(170, previewContainer.clientHeight || 195);
+        const nw = Math.max(260, previewContainer.clientWidth || 440);
+        const nh = Math.max(220, previewContainer.clientHeight || 270);
         previewCamera.aspect = nw / nh;
         previewCamera.updateProjectionMatrix();
         previewRenderer.setSize(nw, nh);
@@ -1000,16 +1002,13 @@ function refreshPreview3D() {
     if (!previewSubject) return;
     previewSubject.clear();
 
-    selectedDriverType = 'max-verstappen';
-    selectedHatType = 'redbull-hat';
-
     if (previewSummary) {
-        previewSummary.textContent = `Xe: ${carLabels[selectedCarType]} | Người chơi: MAX VERSTAPPEN | Mũ: MŨ REDBULL (kkkkk.glb)`;
+        previewSummary.textContent = `Xe: ${carLabels[selectedCarType]} | Người chơi: ${driverLabels[selectedDriverType]} | Mũ: ${hatLabels[selectedHatType]}`;
     }
 
     if (activeMainTab === 'car') {
         if (previewTitle) previewTitle.textContent = carLabels[selectedCarType];
-        previewCamera.position.set(0, 2.3, 8.8);
+        previewCamera.position.set(0, 1.95, 7.1);
         previewCamera.lookAt(0, 0.85, 0);
 
         const slot = new THREE.Group();
@@ -1018,16 +1017,16 @@ function refreshPreview3D() {
 
         if (glbTemplates[selectedCarType]) {
             slot.clear();
-            slot.add(normalizeGLBModel(glbTemplates[selectedCarType], 6.4));
+            slot.add(normalizeGLBModel(glbTemplates[selectedCarType], 6.8));
         }
     } else {
         if (previewTitle) {
-            previewTitle.textContent = `MAX VERSTAPPEN + MŨ REDBULL (kkkkk.glb)`;
+            previewTitle.textContent = `${driverLabels[selectedDriverType]} • ${hatLabels[selectedHatType]}`;
         }
-        previewCamera.position.set(0, 1.45, 3.5);
-        previewCamera.lookAt(0, 1.0, 0);
+        previewCamera.position.set(0, 1.35, 2.55);
+        previewCamera.lookAt(0, 1.05, 0);
 
-        previewSubject.add(buildMaxWithRedBullHatModel(1.95));
+        previewSubject.add(buildMaxCharacterModel(selectedHatType, 2.35));
     }
 }
 
@@ -1089,18 +1088,6 @@ let cameraShake = 0;
 const TOTAL_LAPS = 3;
 const keys = {};
 
-function enforceMaxRedBullHatRule() {
-    selectedDriverType = 'max-verstappen';
-    selectedHatType = 'redbull-hat';
-
-    hatOptions.forEach(btn => {
-        const isRedBullHat = btn.dataset.hat === 'redbull-hat';
-        btn.disabled = !isRedBullHat;
-        btn.classList.toggle('disabled-hat', !isRedBullHat);
-        btn.classList.toggle('active', isRedBullHat);
-    });
-}
-
 mainTabs.forEach(tabBtn => {
     tabBtn.addEventListener('click', () => {
         mainTabs.forEach(b => b.classList.remove('active'));
@@ -1109,7 +1096,6 @@ mainTabs.forEach(tabBtn => {
 
         if (panelCar) panelCar.classList.toggle('active', activeMainTab === 'car');
         if (panelDriver) panelDriver.classList.toggle('active', activeMainTab === 'driver');
-        enforceMaxRedBullHatRule();
         refreshPreview3D();
     });
 });
@@ -1127,25 +1113,20 @@ driverOptions.forEach(btn => {
     btn.addEventListener('click', () => {
         driverOptions.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        enforceMaxRedBullHatRule();
+        selectedDriverType = 'max-verstappen';
         refreshPreview3D();
     });
 });
 
 hatOptions.forEach(btn => {
     btn.addEventListener('click', () => {
-        if (btn.disabled || btn.dataset.hat !== 'redbull-hat') {
-            enforceMaxRedBullHatRule();
-            return;
-        }
         hatOptions.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        selectedHatType = 'redbull-hat';
+        selectedHatType = btn.dataset.hat === 'redbull-hat' ? 'redbull-hat' : 'none';
         refreshPreview3D();
     });
 });
 
-enforceMaxRedBullHatRule();
 initPreview3D();
 
 window.addEventListener('keydown', e => {
@@ -1490,8 +1471,8 @@ function initRace() {
         pos: new THREE.Vector3(-105, 0, -164),
         isPlayer: true,
         skill: 1.03,
-        driverType: 'max-verstappen',
-        hatType: 'redbull-hat'
+        driverType: selectedDriverType,
+        hatType: selectedHatType
     });
     racers.push(player);
 
