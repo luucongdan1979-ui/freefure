@@ -537,19 +537,20 @@ function buildCircuit() {
 }
 
 // ============================================================================
-// 6. NẠP FILE MÔ HÌNH 3D: bugati_divo.glb, f1kkk.glb & cocancak.glb (GIỮ MÀU GỐC)
+// 6. NẠP FILE MÔ HÌNH 3D: bugati_divo.glb, f1kkk.glb, cocancak.glb & redbull.glb (GIỮ MÀU GỐC)
 // ============================================================================
 const glbTemplates = {
     'bugatti-divo': null,
     'ferrari-f1': null,
-    'ferrari-f1-2': null
+    'ferrari-f1-2': null,
+    'redbull-f1': null
 };
 const pendingCarMounts = [];
 
 function normalizeGLBModel(rawScene) {
     const model = rawScene.clone(true);
 
-    // Giữ nguyên 100% vật liệu, texture và màu sơn gốc của cả 3 file .glb
+    // Giữ nguyên 100% vật liệu, texture và màu sơn gốc của tất cả file .glb
     model.traverse(obj => {
         if (obj.isMesh) {
             obj.castShadow = true;
@@ -584,7 +585,8 @@ function loadAllGLBModels() {
     const modelFiles = {
         'bugatti-divo': 'bugati_divo.glb',
         'ferrari-f1': 'f1kkk.glb',
-        'ferrari-f1-2': 'cocancak.glb'
+        'ferrari-f1-2': 'cocancak.glb',
+        'redbull-f1': 'redbull.glb'
     };
 
     Object.entries(modelFiles).forEach(([carKey, fileName]) => {
@@ -614,17 +616,23 @@ loadAllGLBModels();
 
 function createFallbackBody(carType) {
     const group = new THREE.Group();
-    if (carType === 'ferrari-f1' || carType === 'ferrari-f1-2') {
-        const bodyColor = (carType === 'ferrari-f1') ? 0xe10600 : 0xb91c1c;
-        const ferrariMat = new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.55, roughness: 0.22 });
-        const carbon = new THREE.MeshStandardMaterial({ color: 0x151820, roughness: 0.5 });
-        const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.65, 6.4), ferrariMat);
+    if (carType === 'ferrari-f1' || carType === 'ferrari-f1-2' || carType === 'redbull-f1') {
+        const isRedBull = (carType === 'redbull-f1');
+        const bodyColor = isRedBull ? 0x16224a : (carType === 'ferrari-f1' ? 0xe10600 : 0xb91c1c);
+        const wingColor = isRedBull ? 0xdc2626 : 0x151820;
+
+        const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.55, roughness: 0.22 });
+        const wingMat = new THREE.MeshStandardMaterial({ color: wingColor, roughness: 0.45 });
+
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.65, 6.4), bodyMat);
         chassis.position.y = 0.55;
         group.add(chassis);
-        const fWing = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.14, 0.9), carbon);
+
+        const fWing = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.14, 0.9), wingMat);
         fWing.position.set(0, 0.28, 3.1);
         group.add(fWing);
-        const rWing = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.75, 0.6), carbon);
+
+        const rWing = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.75, 0.6), wingMat);
         rWing.position.set(0, 1.15, -2.9);
         group.add(rWing);
         return group;
@@ -749,8 +757,7 @@ class Racer {
         this.mesh.rotation.y = this.angle;
 
         this.speed = 0;
-        const isF1 = (carType === 'ferrari-f1' || carType === 'ferrari-f1-2');
-        const f1Bonus = isF1 ? 1.07 : 1.0;
+        const f1Bonus = this.isFormulaOne() ? 1.07 : 1.0;
         this.baseMaxSpeed = 1.24 * skill * f1Bonus;
         this.lap = 1;
         this.waypoint = 1;
@@ -769,11 +776,13 @@ class Racer {
     }
 
     isFormulaOne() {
-        return this.carType === 'ferrari-f1' || this.carType === 'ferrari-f1-2';
+        return this.carType === 'ferrari-f1' || this.carType === 'ferrari-f1-2' || this.carType === 'redbull-f1';
     }
 
     getMainColorHex() {
-        return this.isFormulaOne() ? 0xe10600 : 0x0284c7;
+        if (this.carType === 'redbull-f1') return 0x16224a;
+        if (this.isFormulaOne()) return 0xe10600;
+        return 0x0284c7;
     }
 
     explode() {
@@ -1073,9 +1082,9 @@ function initRace() {
         [-48, -176],  [-29, -164], [-29, -176]
     ];
     const botTypes = [
-        'ferrari-f1-2', 'bugatti-divo', 'ferrari-f1',
-        'ferrari-f1-2', 'bugatti-divo', 'ferrari-f1',
-        'ferrari-f1-2', 'bugatti-divo', 'ferrari-f1'
+        'redbull-f1', 'ferrari-f1-2', 'bugatti-divo',
+        'ferrari-f1', 'redbull-f1',   'ferrari-f1-2',
+        'bugatti-divo', 'redbull-f1', 'ferrari-f1'
     ];
 
     for (let i = 0; i < 9; i++) {
