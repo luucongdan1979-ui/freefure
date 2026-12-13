@@ -342,7 +342,7 @@ function updateParticles() {
 }
 
 // ============================================================================
-// 5. ĐƯỜNG ĐUA, MAP 3D (map_tk.glb), LAN CAN, ĐÈN & CÂY VEN ĐƯỜNG
+// 5. MAP ĐƯỜNG ĐUA CHÍNH (map_tk.glb) & LỚP DỰ PHÒNG (TỰ ẨN KHI CÓ map_tk.glb)
 // ============================================================================
 const trackPoints = [
     new THREE.Vector3(0, 0, -170),
@@ -361,8 +361,16 @@ const pitStopPos = new THREE.Vector3(0, 0, -138);
 const ROAD_WIDTH = 40;
 let sampledTrackPoints = [];
 let trackMapGroup = null;
+let fallbackTrackGroup = null;
+let customMapLoaded = false;
 
-function buildGuardrailSegment(parentPos, angle, dist, offsetX, railMat, postMat, reflectorMat, drawPost) {
+function setFallbackTrackVisible(visible) {
+    if (fallbackTrackGroup) {
+        fallbackTrackGroup.visible = visible;
+    }
+}
+
+function buildGuardrailSegment(targetGroup, parentPos, angle, dist, offsetX, railMat, postMat, reflectorMat, drawPost) {
     const lowerBeam = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.42, dist + 1.25), railMat);
     lowerBeam.position.copy(parentPos);
     lowerBeam.rotation.y = angle;
@@ -370,7 +378,7 @@ function buildGuardrailSegment(parentPos, angle, dist, offsetX, railMat, postMat
     lowerBeam.position.y = 0.58;
     lowerBeam.castShadow = true;
     lowerBeam.receiveShadow = true;
-    scene.add(lowerBeam);
+    targetGroup.add(lowerBeam);
 
     const upperBeam = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, dist + 1.25), railMat);
     upperBeam.position.copy(parentPos);
@@ -378,14 +386,14 @@ function buildGuardrailSegment(parentPos, angle, dist, offsetX, railMat, postMat
     upperBeam.translateX(offsetX);
     upperBeam.position.y = 1.15;
     upperBeam.castShadow = true;
-    scene.add(upperBeam);
+    targetGroup.add(upperBeam);
 
     const reflector = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, dist * 0.45), reflectorMat);
     reflector.position.copy(parentPos);
     reflector.rotation.y = angle;
     reflector.translateX(offsetX);
     reflector.position.y = 0.86;
-    scene.add(reflector);
+    targetGroup.add(reflector);
 
     if (drawPost) {
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.45, 0.28), postMat);
@@ -394,11 +402,11 @@ function buildGuardrailSegment(parentPos, angle, dist, offsetX, railMat, postMat
         post.translateX(offsetX + (offsetX > 0 ? 0.25 : -0.25));
         post.position.y = 0.72;
         post.castShadow = true;
-        scene.add(post);
+        targetGroup.add(post);
     }
 }
 
-function addTracksideProps(midX, midZ, angle, side, postSteelMat) {
+function addTracksideProps(targetGroup, midX, midZ, angle, side, postSteelMat) {
     const propGroup = new THREE.Group();
     propGroup.position.set(midX, 0, midZ);
     propGroup.rotation.y = angle;
@@ -432,7 +440,7 @@ function addTracksideProps(midX, midZ, angle, side, postSteelMat) {
     crown.castShadow = true;
     propGroup.add(crown);
 
-    scene.add(propGroup);
+    targetGroup.add(propGroup);
 }
 
 function loadCustomTrackMapGLB() {
@@ -470,22 +478,33 @@ function loadCustomTrackMapGLB() {
             trackMapGroup = new THREE.Group();
             trackMapGroup.add(raw);
             scene.add(trackMapGroup);
+
+            customMapLoaded = true;
+            setFallbackTrackVisible(false);
         },
         undefined,
-        (err) => console.warn('Chưa tải được map_tk.glb:', err)
+        (err) => {
+            console.warn('Chưa tải được map_tk.glb:', err);
+            customMapLoaded = false;
+            setFallbackTrackVisible(true);
+        }
     );
 }
 
 function buildCircuit() {
+    if (fallbackTrackGroup) {
+        scene.remove(fallbackTrackGroup);
+    }
+    fallbackTrackGroup = new THREE.Group();
+    scene.add(fallbackTrackGroup);
+
     const ground = new THREE.Mesh(
         new THREE.PlaneGeometry(2200, 2200),
         new THREE.MeshStandardMaterial({ map: createGrassTexture(), roughness: 0.95 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
-    scene.add(ground);
-
-    loadCustomTrackMapGLB();
+    fallbackTrackGroup.add(ground);
 
     sampledTrackPoints = trackCurve.getSpacedPoints(400);
     const asphaltMat = new THREE.MeshStandardMaterial({
@@ -513,7 +532,7 @@ function buildCircuit() {
         seg.position.set(midX, 0.11, midZ);
         seg.rotation.y = angle;
         seg.receiveShadow = true;
-        scene.add(seg);
+        fallbackTrackGroup.add(seg);
 
         const reflMat = (i % 4 < 2) ? reflRedMat : reflWhiteMat;
 
@@ -522,7 +541,7 @@ function buildCircuit() {
             edgeLine.position.copy(seg.position);
             edgeLine.rotation.y = angle;
             edgeLine.translateX(side * (ROAD_WIDTH / 2 - 1.4));
-            scene.add(edgeLine);
+            fallbackTrackGroup.add(edgeLine);
 
             const curbMat = (i % 4 < 2) ? curbRedMat : curbWhiteMat;
             const curb = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.34, dist + 1.1), curbMat);
@@ -530,7 +549,7 @@ function buildCircuit() {
             curb.rotation.y = angle;
             curb.translateX(side * (ROAD_WIDTH / 2 + 0.4));
             curb.receiveShadow = true;
-            scene.add(curb);
+            fallbackTrackGroup.add(curb);
 
             const isPitOpening = (
                 side === 1 &&
@@ -541,6 +560,7 @@ function buildCircuit() {
             if (!isPitOpening) {
                 const guardrailOffset = side * (ROAD_WIDTH / 2 + 1.8);
                 buildGuardrailSegment(
+                    fallbackTrackGroup,
                     seg.position,
                     angle,
                     dist,
@@ -553,7 +573,7 @@ function buildCircuit() {
             }
 
             if (i % 24 === 0) {
-                addTracksideProps(midX, midZ, angle, side, postSteelMat);
+                addTracksideProps(fallbackTrackGroup, midX, midZ, angle, side, postSteelMat);
             }
         });
     }
@@ -568,10 +588,10 @@ function buildCircuit() {
     gridSlots.forEach(([gx, gz]) => {
         const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.26, 3.6), whiteLineMat);
         b1.position.set(gx, 0.14, gz);
-        scene.add(b1);
+        fallbackTrackGroup.add(b1);
         const b2 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.26, 0.45), whiteLineMat);
         b2.position.set(gx + 1.2, 0.14, gz - 1.6);
-        scene.add(b2);
+        fallbackTrackGroup.add(b2);
     });
 
     const grandstand = new THREE.Mesh(
@@ -580,20 +600,20 @@ function buildCircuit() {
     );
     grandstand.position.set(0, 12, -212);
     grandstand.castShadow = true;
-    scene.add(grandstand);
+    fallbackTrackGroup.add(grandstand);
 
     const gantryPillarGeo = new THREE.BoxGeometry(1.4, 13, 1.4);
     [-22, 22].forEach(zPos => {
         const pillar = new THREE.Mesh(gantryPillarGeo, postSteelMat);
         pillar.position.set(-10, 6.5, -170 + zPos);
-        scene.add(pillar);
+        fallbackTrackGroup.add(pillar);
     });
     const gantryBeam = new THREE.Mesh(
         new THREE.BoxGeometry(2.2, 2.2, 46),
         new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6 })
     );
     gantryBeam.position.set(-10, 12.5, -170);
-    scene.add(gantryBeam);
+    fallbackTrackGroup.add(gantryBeam);
 
     const pitLane = new THREE.Mesh(
         new THREE.BoxGeometry(195, 0.23, 14),
@@ -601,24 +621,30 @@ function buildCircuit() {
     );
     pitLane.position.set(0, 0.12, -138);
     pitLane.receiveShadow = true;
-    scene.add(pitLane);
+    fallbackTrackGroup.add(pitLane);
 
     const pitOuterRail = new THREE.Mesh(new THREE.BoxGeometry(196, 1.1, 0.4), railSteelMat);
     pitOuterRail.position.set(0, 0.65, -130.5);
     pitOuterRail.castShadow = true;
-    scene.add(pitOuterRail);
+    fallbackTrackGroup.add(pitOuterRail);
 
     const pitInnerRail = new THREE.Mesh(new THREE.BoxGeometry(134, 1.0, 0.4), railSteelMat);
     pitInnerRail.position.set(0, 0.6, -146.5);
     pitInnerRail.castShadow = true;
-    scene.add(pitInnerRail);
+    fallbackTrackGroup.add(pitInnerRail);
 
     const pitBox = new THREE.Mesh(
         new THREE.BoxGeometry(22, 0.27, 9.5),
         new THREE.MeshBasicMaterial({ color: 0xfacc15 })
     );
     pitBox.position.set(pitStopPos.x, 0.15, pitStopPos.z);
-    scene.add(pitBox);
+    fallbackTrackGroup.add(pitBox);
+
+    if (customMapLoaded) {
+        setFallbackTrackVisible(false);
+    }
+
+    loadCustomTrackMapGLB();
 }
 
 // ============================================================================
