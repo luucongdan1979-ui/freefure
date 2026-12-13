@@ -9,17 +9,26 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 </head>
 <body>
-    <!-- Màn hình chính: 2 mục XE & NGƯỜI -->
+    <!-- Màn hình chính phong cách Garage thể thao -->
     <div id="menu-screen" class="screen">
         <div class="board">
-            <div class="badge">WORLD CIRCUIT CHAMPIONSHIP</div>
+            <div class="top-bar-ribbon">
+                <span class="badge">GRAND PRIX STADIUM EDITION</span>
+                <span class="sub-badge">3 LAPS • 10 DRIVERS • REAL COCKPIT</span>
+            </div>
             <h1>GRAND PRIX 3D RACING</h1>
-            <p class="subtitle">3 Vòng đua | 1 Tay đua vs 9 Bot AI | Va chạm tóe lửa & Nổ xe thực tế</p>
+            <p class="subtitle">Khán đài đông khán giả • Xe Bot có người lái • Ngồi buồng lái điều khiển trực tiếp</p>
 
             <!-- 2 tab mục chính -->
             <div class="main-tabs">
-                <button type="button" class="main-tab active" data-tab="car">🏎️ XE</button>
-                <button type="button" class="main-tab" data-tab="driver">🪖 NGƯỜI</button>
+                <button type="button" class="main-tab active" data-tab="car">
+                    <span class="tab-icon">🏎️</span>
+                    <span>GARAGE XE</span>
+                </button>
+                <button type="button" class="main-tab" data-tab="driver">
+                    <span class="tab-icon">🪖</span>
+                    <span>TAY ĐUA & MŨ</span>
+                </button>
             </div>
 
             <div class="garage-layout">
@@ -27,7 +36,7 @@
                 <div class="option-column">
                     <!-- Mục XE -->
                     <div id="panel-car" class="tab-panel active">
-                        <div class="panel-heading">TÙY CHỌN XE</div>
+                        <div class="panel-heading">CHỌN SIÊU XE / XE F1</div>
                         <div class="car-picker">
                             <button type="button" class="car-option active" data-car="bugatti-divo">
                                 <span class="car-tag bugatti-orig">HYPERCAR</span>
@@ -96,10 +105,10 @@
             <div class="controls-info">
                 <div class="ctrl-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> hoặc <kbd>⬆️⬇️⬅️➡️</kbd> <span>Tăng ga, phanh lùi & đánh lái</span></div>
                 <div class="ctrl-row"><kbd>SPACE</kbd> <span>Kích hoạt Nitro Boost khi thanh năng lượng đạt 100%</span></div>
-                <div class="ctrl-row"><kbd>C</kbd> <span>Đổi góc nhìn Camera (Đuổi sát xe / Toàn cảnh / Mui xe)</span></div>
+                <div class="ctrl-row"><kbd>C</kbd> <span>Đổi góc nhìn Camera (Đuổi sát xe / Toàn cảnh / Buồng lái)</span></div>
             </div>
 
-            <button id="start-btn" type="button">VÀO ĐƯỜNG ĐUA</button>
+            <button id="start-btn" type="button">🏁 VÀO ĐƯỜNG ĐUA</button>
         </div>
     </div>
 
