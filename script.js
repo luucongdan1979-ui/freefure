@@ -648,17 +648,21 @@ function buildCircuit() {
 }
 
 // ============================================================================
-// 6. NẠP FILE MÔ HÌNH 3D: bugati_divo.glb, f1kkk.glb, cocancak.glb & redbull.glb (GIỮ MÀU GỐC)
+// 6. NẠP FILE MÔ HÌNH 3D: XE, NGƯỜI CHƠI (ditmemay.glb) & MŨ (rb.glb)
 // ============================================================================
 const glbTemplates = {
     'bugatti-divo': null,
     'ferrari-f1': null,
     'ferrari-f1-2': null,
-    'redbull-f1': null
+    'redbull-f1': null,
+    'max-verstappen': null,
+    'redbull-hat': null
 };
 const pendingCarMounts = [];
+const pendingDriverMounts = [];
+const pendingHatMounts = [];
 
-function normalizeGLBModel(rawScene) {
+function normalizeGLBModel(rawScene, targetSize = 6.8) {
     const model = rawScene.clone(true);
 
     model.traverse(obj => {
@@ -672,7 +676,7 @@ function normalizeGLBModel(rawScene) {
     const size = new THREE.Vector3();
     box.getSize(size);
     const maxDim = Math.max(size.x, size.y, size.z) || 1;
-    const scaleFactor = 6.8 / maxDim;
+    const scaleFactor = targetSize / maxDim;
     model.scale.multiplyScalar(scaleFactor);
 
     const scaledBox = new THREE.Box3().setFromObject(model);
@@ -695,15 +699,18 @@ function loadAllGLBModels() {
         'bugatti-divo': 'bugati_divo.glb',
         'ferrari-f1': 'f1kkk.glb',
         'ferrari-f1-2': 'cocancak.glb',
-        'redbull-f1': 'redbull.glb'
+        'redbull-f1': 'redbull.glb',
+        'max-verstappen': 'ditmemay.glb',
+        'redbull-hat': 'rb.glb'
     };
 
-    Object.entries(modelFiles).forEach(([carKey, fileName]) => {
+    Object.entries(modelFiles).forEach(([key, fileName]) => {
         loader.load(
             fileName,
             (gltf) => {
-                glbTemplates[carKey] = gltf.scene;
+                glbTemplates[key] = gltf.scene;
                 flushPendingMounts();
+                refreshPreview3D();
             },
             undefined,
             (err) => console.warn(`Chưa tải được ${fileName}:`, err)
@@ -714,14 +721,26 @@ function loadAllGLBModels() {
 function flushPendingMounts() {
     for (let i = pendingCarMounts.length - 1; i >= 0; i--) {
         const m = pendingCarMounts[i];
-        const tpl = glbTemplates[m.carType];
-        if (tpl) {
-            m.applyLoadedModel(tpl);
+        if (glbTemplates[m.carType]) {
+            m.applyLoadedModel(glbTemplates[m.carType]);
             pendingCarMounts.splice(i, 1);
         }
     }
+    for (let i = pendingDriverMounts.length - 1; i >= 0; i--) {
+        const m = pendingDriverMounts[i];
+        if (glbTemplates[m.driverType]) {
+            m.applyLoadedModel(glbTemplates[m.driverType]);
+            pendingDriverMounts.splice(i, 1);
+        }
+    }
+    for (let i = pendingHatMounts.length - 1; i >= 0; i--) {
+        const m = pendingHatMounts[i];
+        if (glbTemplates[m.hatType]) {
+            m.applyLoadedModel(glbTemplates[m.hatType]);
+            pendingHatMounts.splice(i, 1);
+        }
+    }
 }
-loadAllGLBModels();
 
 function createFallbackBody(carType) {
     const group = new THREE.Group();
@@ -762,12 +781,103 @@ function createFallbackBody(carType) {
     return group;
 }
 
-function createCarContainer(carType) {
+function createFallbackDriver(driverType) {
+    const group = new THREE.Group();
+    const suitMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.5 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.6 });
+
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 1.15, 12), suitMat);
+    torso.position.y = 0.65;
+    group.add(torso);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 14), skinMat);
+    head.position.y = 1.52;
+    group.add(head);
+
+    return group;
+}
+
+function createFallbackHat(hatType) {
+    const group = new THREE.Group();
+    if (hatType === 'redbull-hat') {
+        const capMat = new THREE.MeshStandardMaterial({ color: 0x172554, metalness: 0.2, roughness: 0.45 });
+        const brimMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.37, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), capMat);
+        dome.position.y = 0.02;
+        group.add(dome);
+        const brim = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.05, 0.42), brimMat);
+        brim.position.set(0, 0.02, 0.28);
+        group.add(brim);
+    }
+    return group;
+}
+
+function attachHatToDriver(driverHolder, hatType) {
+    const hatSlot = new THREE.Group();
+    const box = new THREE.Box3().setFromObject(driverHolder);
+    const topY = isFinite(box.max.y) ? box.max.y : 1.85;
+    hatSlot.position.set(0, topY - 0.04, 0);
+    driverHolder.add(hatSlot);
+
+    if (!hatType || hatType === 'none') return;
+
+    hatSlot.add(createFallbackHat(hatType));
+
+    const mountHat = {
+        hatType,
+        applyLoadedModel(rawScene) {
+            hatSlot.clear();
+            hatSlot.add(normalizeGLBModel(rawScene, 0.72));
+        }
+    };
+
+    if (glbTemplates[hatType]) {
+        mountHat.applyLoadedModel(glbTemplates[hatType]);
+    } else {
+        pendingHatMounts.push(mountHat);
+    }
+}
+
+function createDriverWithHat(driverType, hatType, targetSize = 1.9) {
+    const driverRoot = new THREE.Group();
+    const bodySlot = new THREE.Group();
+    driverRoot.add(bodySlot);
+
+    const fallback = createFallbackDriver(driverType);
+    bodySlot.add(fallback);
+    attachHatToDriver(fallback, hatType);
+
+    const mountDriver = {
+        driverType,
+        applyLoadedModel(rawScene) {
+            bodySlot.clear();
+            const normalized = normalizeGLBModel(rawScene, targetSize);
+            bodySlot.add(normalized);
+            attachHatToDriver(normalized, hatType);
+        }
+    };
+
+    if (glbTemplates[driverType]) {
+        mountDriver.applyLoadedModel(glbTemplates[driverType]);
+    } else {
+        pendingDriverMounts.push(mountDriver);
+    }
+
+    return driverRoot;
+}
+
+function createCarContainer(carType, options = {}) {
     const carRoot = new THREE.Group();
     const modelSlot = new THREE.Group();
     carRoot.add(modelSlot);
 
     modelSlot.add(createFallbackBody(carType));
+
+    if (options.driverType) {
+        const cockpitDriver = createDriverWithHat(options.driverType, options.hatType || 'none', 1.15);
+        cockpitDriver.position.set(0, 0.75, -0.15);
+        carRoot.add(cockpitDriver);
+    }
 
     const flame = new THREE.Mesh(
         new THREE.ConeGeometry(0.45, 2.6, 12).rotateX(-Math.PI / 2),
@@ -783,7 +893,7 @@ function createCarContainer(carType) {
         carType,
         applyLoadedModel(rawScene) {
             modelSlot.clear();
-            modelSlot.add(normalizeGLBModel(rawScene));
+            modelSlot.add(normalizeGLBModel(rawScene, 6.8));
         }
     };
 
@@ -797,6 +907,158 @@ function createCarContainer(carType) {
 }
 
 // ============================================================================
+// 6B. XEM TRƯỚC 3D XOAY 360 ĐỘ TRÊN MÀN HÌNH CHÍNH (XE / NGƯỜI / MŨ)
+// ============================================================================
+const previewContainer = document.getElementById('preview-canvas-container');
+const previewTitle = document.getElementById('preview-title');
+const previewSummary = document.getElementById('preview-summary');
+
+let activeMainTab = 'car';
+let selectedCarType = 'bugatti-divo';
+let selectedDriverType = 'max-verstappen';
+let selectedHatType = 'redbull-hat';
+
+const carLabels = {
+    'bugatti-divo': 'BUGATTI DIVO',
+    'ferrari-f1': 'F1 FERARI MINI',
+    'ferrari-f1-2': 'FERRARI FORMULA 1 #2',
+    'redbull-f1': 'FORMULA 1 REDBULL'
+};
+const driverLabels = {
+    'max-verstappen': 'MAX VERSTAPPEN'
+};
+const hatLabels = {
+    'none': 'KHÔNG ĐỘI MŨ',
+    'redbull-hat': 'MŨ REDBULL'
+};
+
+let previewScene = null;
+let previewCamera = null;
+let previewRenderer = null;
+let previewSubject = null;
+let isDraggingPreview = false;
+let prevPointerX = 0;
+let prevPointerY = 0;
+let previewRotY = 0.6;
+let previewRotX = 0.15;
+
+function initPreview3D() {
+    if (!previewContainer) return;
+    previewScene = new THREE.Scene();
+    previewScene.background = new THREE.Color(0x0f172a);
+    previewScene.environment = scene.environment;
+
+    const w = Math.max(240, previewContainer.clientWidth || 360);
+    const h = Math.max(170, previewContainer.clientHeight || 195);
+    previewCamera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
+    previewCamera.position.set(0, 2.2, 8.5);
+    previewCamera.lookAt(0, 0.9, 0);
+
+    previewRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    previewRenderer.setSize(w, h);
+    previewRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    previewRenderer.outputEncoding = THREE.sRGBEncoding;
+    previewContainer.innerHTML = '';
+    previewContainer.appendChild(previewRenderer.domElement);
+
+    const pLight1 = new THREE.DirectionalLight(0xffffff, 1.4);
+    pLight1.position.set(5, 8, 6);
+    previewScene.add(pLight1);
+
+    const pLight2 = new THREE.AmbientLight(0x93c5fd, 0.7);
+    previewScene.add(pLight2);
+
+    const grid = new THREE.GridHelper(10, 10, 0x334155, 0x1e293b);
+    grid.position.y = -0.02;
+    previewScene.add(grid);
+
+    previewSubject = new THREE.Group();
+    previewScene.add(previewSubject);
+
+    previewContainer.addEventListener('pointerdown', (e) => {
+        isDraggingPreview = true;
+        prevPointerX = e.clientX;
+        prevPointerY = e.clientY;
+    });
+
+    window.addEventListener('pointerup', () => {
+        isDraggingPreview = false;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+        if (!isDraggingPreview) return;
+        const dx = e.clientX - prevPointerX;
+        const dy = e.clientY - prevPointerY;
+        prevPointerX = e.clientX;
+        prevPointerY = e.clientY;
+        previewRotY += dx * 0.012;
+        previewRotX = Math.max(-0.55, Math.min(0.85, previewRotX + dy * 0.008));
+    });
+
+    window.addEventListener('resize', () => {
+        if (!previewRenderer || !previewCamera || !previewContainer) return;
+        const nw = Math.max(240, previewContainer.clientWidth || 360);
+        const nh = Math.max(170, previewContainer.clientHeight || 195);
+        previewCamera.aspect = nw / nh;
+        previewCamera.updateProjectionMatrix();
+        previewRenderer.setSize(nw, nh);
+    });
+
+    refreshPreview3D();
+    animatePreview3D();
+}
+
+function refreshPreview3D() {
+    if (!previewSubject) return;
+    previewSubject.clear();
+
+    if (previewSummary) {
+        previewSummary.textContent = `Xe: ${carLabels[selectedCarType]} | Người chơi: ${driverLabels[selectedDriverType]} | Mũ: ${hatLabels[selectedHatType]}`;
+    }
+
+    if (activeMainTab === 'car') {
+        if (previewTitle) previewTitle.textContent = carLabels[selectedCarType];
+        previewCamera.position.set(0, 2.3, 8.8);
+        previewCamera.lookAt(0, 0.85, 0);
+
+        const slot = new THREE.Group();
+        slot.add(createFallbackBody(selectedCarType));
+        previewSubject.add(slot);
+
+        if (glbTemplates[selectedCarType]) {
+            slot.clear();
+            slot.add(normalizeGLBModel(glbTemplates[selectedCarType], 6.4));
+        }
+    } else {
+        if (previewTitle) {
+            previewTitle.textContent = `${driverLabels[selectedDriverType]} • ${hatLabels[selectedHatType]}`;
+        }
+        previewCamera.position.set(0, 1.45, 3.6);
+        previewCamera.lookAt(0, 0.95, 0);
+
+        const driverModel = createDriverWithHat(selectedDriverType, selectedHatType, 1.9);
+        previewSubject.add(driverModel);
+    }
+}
+
+function animatePreview3D() {
+    if (gameRunning) return;
+    requestAnimationFrame(animatePreview3D);
+    if (previewSubject) {
+        if (!isDraggingPreview) {
+            previewRotY += 0.006;
+        }
+        previewSubject.rotation.y = previewRotY;
+        previewSubject.rotation.x = previewRotX;
+    }
+    if (previewRenderer && previewScene && previewCamera) {
+        previewRenderer.render(previewScene, previewCamera);
+    }
+}
+
+loadAllGLBModels();
+
+// ============================================================================
 // 7. VẬT LÝ XE, VA CHẠM GIỮA CÁC XE (TÓE LỬA + NỔ XE) & AI 9 BOT
 // ============================================================================
 const menuScreen = document.getElementById('menu-screen');
@@ -805,7 +1067,13 @@ const topHud = document.getElementById('top-hud');
 const speedGauge = document.getElementById('speed-gauge');
 const resultScreen = document.getElementById('result-screen');
 const startBtn = document.getElementById('start-btn');
+
+const mainTabs = document.querySelectorAll('.main-tab');
+const panelCar = document.getElementById('panel-car');
+const panelDriver = document.getElementById('panel-driver');
 const carOptions = document.querySelectorAll('.car-option');
+const driverOptions = document.querySelectorAll('.driver-option');
+const hatOptions = document.querySelectorAll('.hat-option');
 
 const posDisplay = document.getElementById('pos-display');
 const lapDisplay = document.getElementById('lap-display');
@@ -823,7 +1091,6 @@ const indAbs = document.getElementById('ind-abs');
 const pitAlert = document.getElementById('pit-alert');
 const pitStatus = document.getElementById('pit-status');
 
-let selectedCarType = 'bugatti-divo';
 let gameRunning = false;
 let raceStarted = false;
 let raceStartTime = 0;
@@ -832,13 +1099,46 @@ let cameraShake = 0;
 const TOTAL_LAPS = 3;
 const keys = {};
 
+mainTabs.forEach(tabBtn => {
+    tabBtn.addEventListener('click', () => {
+        mainTabs.forEach(b => b.classList.remove('active'));
+        tabBtn.classList.add('active');
+        activeMainTab = tabBtn.dataset.tab;
+
+        if (panelCar) panelCar.classList.toggle('active', activeMainTab === 'car');
+        if (panelDriver) panelDriver.classList.toggle('active', activeMainTab === 'driver');
+        refreshPreview3D();
+    });
+});
+
 carOptions.forEach(btn => {
     btn.addEventListener('click', () => {
         carOptions.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         selectedCarType = btn.dataset.car;
+        refreshPreview3D();
     });
 });
+
+driverOptions.forEach(btn => {
+    btn.addEventListener('click', () => {
+        driverOptions.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedDriverType = btn.dataset.driver;
+        refreshPreview3D();
+    });
+});
+
+hatOptions.forEach(btn => {
+    btn.addEventListener('click', () => {
+        hatOptions.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedHatType = btn.dataset.hat;
+        refreshPreview3D();
+    });
+});
+
+initPreview3D();
 
 window.addEventListener('keydown', e => {
     keys[e.code] = true;
@@ -854,10 +1154,10 @@ window.addEventListener('resize', () => {
 });
 
 class Racer {
-    constructor({ carType = 'bugatti-divo', pos, isPlayer = false, skill = 1 }) {
+    constructor({ carType = 'bugatti-divo', pos, isPlayer = false, skill = 1, driverType = null, hatType = 'none' }) {
         this.carType = carType;
         this.isPlayer = isPlayer;
-        const model = createCarContainer(carType);
+        const model = createCarContainer(carType, { driverType, hatType });
         this.mesh = model.mesh;
         this.flame = model.flame;
 
@@ -1181,7 +1481,9 @@ function initRace() {
         carType: selectedCarType,
         pos: new THREE.Vector3(-105, 0, -164),
         isPlayer: true,
-        skill: 1.03
+        skill: 1.03,
+        driverType: selectedDriverType,
+        hatType: selectedHatType
     });
     racers.push(player);
 
