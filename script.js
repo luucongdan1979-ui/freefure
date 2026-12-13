@@ -41,14 +41,14 @@ function setupSkyAndEnvironment() {
     envTex.mapping = THREE.EquirectangularReflectionMapping;
     scene.environment = envTex;
     scene.background = envTex;
-    scene.fog = new THREE.FogExp2(0x9ec2e6, 0.00115);
+    scene.fog = new THREE.FogExp2(0x9ec2e6, 0.0011);
 }
 setupSkyAndEnvironment();
 
-const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x365314, 0.85);
+const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x365314, 0.88);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.55);
+const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.6);
 sunLight.position.set(190, 270, 145);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.width = 2048;
@@ -344,7 +344,7 @@ function updateParticles() {
 }
 
 // ============================================================================
-// 5. ĐƯỜNG ĐUA CHÂN THỰC TỰ DỰNG
+// 5. ĐƯỜNG ĐUA CHÂN THỰC & KHÁN ĐÀI CÓ KHÁN GIẢ NGỒI CỔ VŨ
 // ============================================================================
 const trackPoints = [
     new THREE.Vector3(0, 0, -170),
@@ -363,6 +363,106 @@ const pitStopPos = new THREE.Vector3(0, 0, -138);
 const ROAD_WIDTH = 40;
 let sampledTrackPoints = [];
 let circuitGroup = null;
+const spectators = [];
+
+function createSpectatorFigure(shirtHex, skinHex, hatHex = null) {
+    const person = new THREE.Group();
+
+    const torso = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.3, 0.78, 8),
+        new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.7 })
+    );
+    torso.position.y = 0.39;
+    torso.castShadow = true;
+    person.add(torso);
+
+    const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.21, 10, 10),
+        new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.65 })
+    );
+    head.position.y = 0.96;
+    head.castShadow = true;
+    person.add(head);
+
+    if (hatHex) {
+        const cap = new THREE.Mesh(
+            new THREE.SphereGeometry(0.23, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
+            new THREE.MeshStandardMaterial({ color: hatHex, roughness: 0.5 })
+        );
+        cap.position.y = 1.01;
+        person.add(cap);
+    }
+
+    return person;
+}
+
+function buildGrandstandWithCrowd(lengthX, rows, cols, faceDirZ) {
+    const stand = new THREE.Group();
+    const stepMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78, metalness: 0.2 });
+    const seatMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.65 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.3 });
+
+    const shirtPalette = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf97316, 0xa855f7, 0xf8fafc, 0xec4899];
+    const skinPalette = [0xfcd3b5, 0xe8b590, 0xc6865c, 0x8d5524];
+
+    const rowDepth = 2.4;
+    const rowHeight = 1.35;
+    const colSpacing = lengthX / cols;
+
+    for (let r = 0; r < rows; r++) {
+        const yStep = (r + 1) * rowHeight;
+        const zStep = -faceDirZ * r * rowDepth;
+
+        const tier = new THREE.Mesh(new THREE.BoxGeometry(lengthX, yStep, rowDepth + 0.2), stepMat);
+        tier.position.set(0, yStep * 0.5, zStep);
+        tier.castShadow = true;
+        tier.receiveShadow = true;
+        stand.add(tier);
+
+        const bench = new THREE.Mesh(new THREE.BoxGeometry(lengthX - 1, 0.22, 0.7), seatMat);
+        bench.position.set(0, yStep + 0.12, zStep);
+        stand.add(bench);
+
+        for (let c = 0; c < cols; c++) {
+            const seed = r * 97 + c * 31 + Math.round(lengthX);
+            if (seed % 7 === 0) continue; // chừa lối đi nhỏ giữa các nhóm khán giả
+
+            const shirt = shirtPalette[seed % shirtPalette.length];
+            const skin = skinPalette[(seed >> 2) % skinPalette.length];
+            const hat = (seed % 5 === 0) ? shirtPalette[(seed + 3) % shirtPalette.length] : null;
+
+            const fan = createSpectatorFigure(shirt, skin, hat);
+            const xPos = -lengthX / 2 + (c + 0.5) * colSpacing;
+            fan.position.set(xPos, yStep + 0.22, zStep);
+            fan.rotation.y = faceDirZ > 0 ? 0 : Math.PI;
+            fan.userData = {
+                baseY: yStep + 0.22,
+                phase: seed * 0.37
+            };
+            stand.add(fan);
+            spectators.push(fan);
+        }
+    }
+
+    // Lan can chắn phía trước khán đài hướng ra đường đua
+    const frontRail = new THREE.Mesh(new THREE.BoxGeometry(lengthX, 1.05, 0.22), railMat);
+    frontRail.position.set(0, 0.55, faceDirZ * 1.15);
+    stand.add(frontRail);
+
+    // Mái che khán đài
+    const totalDepth = rows * rowDepth;
+    const roofHeight = rows * rowHeight + 5.2;
+    const roof = new THREE.Mesh(
+        new THREE.BoxGeometry(lengthX + 4, 0.9, totalDepth + 5),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.5 })
+    );
+    roof.position.set(0, roofHeight, -faceDirZ * (totalDepth * 0.35));
+    roof.rotation.x = faceDirZ * 0.14;
+    roof.castShadow = true;
+    stand.add(roof);
+
+    return stand;
+}
 
 function buildGuardrailSegment(targetGroup, parentPos, angle, dist, offsetX, railMat, postMat, reflectorMat, drawPost) {
     const lowerBeam = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.42, dist + 1.25), railMat);
@@ -457,30 +557,14 @@ function addTracksideScenery(targetGroup, midX, midZ, angle, side, index, postSt
 }
 
 function buildDistantHillsAndGrandstands(targetGroup, postSteelMat) {
-    const standBase = new THREE.Mesh(
-        new THREE.BoxGeometry(280, 14, 28),
-        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75, metalness: 0.2 })
-    );
-    standBase.position.set(0, 7, -214);
-    standBase.castShadow = true;
-    standBase.receiveShadow = true;
-    targetGroup.add(standBase);
+    // Khán đài chính phía Bắc có khán giả ngồi xem hướng về đường đua (+Z)
+    const northStand = buildGrandstandWithCrowd(240, 5, 42, 1);
+    northStand.position.set(0, 0, -216);
+    targetGroup.add(northStand);
 
-    const standRoof = new THREE.Mesh(
-        new THREE.BoxGeometry(286, 1.6, 32),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.4 })
-    );
-    standRoof.position.set(0, 16.5, -212);
-    standRoof.rotation.x = 0.12;
-    standRoof.castShadow = true;
-    targetGroup.add(standRoof);
-
-    const southStand = new THREE.Mesh(
-        new THREE.BoxGeometry(220, 11, 20),
-        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.78 })
-    );
-    southStand.position.set(0, 5.5, 214);
-    southStand.castShadow = true;
+    // Khán đài phía Nam có khán giả ngồi xem hướng về đường đua (-Z)
+    const southStand = buildGrandstandWithCrowd(210, 4, 36, -1);
+    southStand.position.set(0, 0, 214);
     targetGroup.add(southStand);
 
     const hillMat = new THREE.MeshStandardMaterial({ color: 0x3b6928, roughness: 0.95 });
@@ -523,6 +607,7 @@ function buildCircuit() {
     if (circuitGroup) {
         scene.remove(circuitGroup);
     }
+    spectators.length = 0;
     circuitGroup = new THREE.Group();
     scene.add(circuitGroup);
 
@@ -658,8 +743,16 @@ function buildCircuit() {
     circuitGroup.add(pitBox);
 }
 
+function updateSpectators(timeSec) {
+    for (let i = 0; i < spectators.length; i++) {
+        const fan = spectators[i];
+        const u = fan.userData;
+        fan.position.y = u.baseY + Math.abs(Math.sin(timeSec * 3.5 + u.phase)) * 0.16;
+    }
+}
+
 // ============================================================================
-// 6. NẠP FILE MÔ HÌNH 3D: XE, MAX THÁO MŨ (ditmemay.glb) & MAX ĐỘI MŨ REDBULL (vuiqs.glb)
+// 6. NẠP FILE MÔ HÌNH 3D: XE, MAX (ditmemay.glb / vuiqs.glb) & NGƯỜI LÁI BOT
 // ============================================================================
 const glbTemplates = {
     'bugatti-divo': null,
@@ -669,6 +762,14 @@ const glbTemplates = {
     'max-verstappen': null,
     'redbull-hat': null,
     'max-redbull': null
+};
+
+// Vị trí ngồi gọn vào buồng lái của từng loại xe để nhân vật lái xe thực tế
+const SEAT_CONFIG = {
+    'bugatti-divo': { x: 0, y: 0.62, z: -0.25, size: 1.08, tiltX: -0.14 },
+    'ferrari-f1': { x: 0, y: 0.46, z: -0.20, size: 0.96, tiltX: -0.22 },
+    'ferrari-f1-2': { x: 0, y: 0.46, z: -0.20, size: 0.96, tiltX: -0.22 },
+    'redbull-f1': { x: 0, y: 0.46, z: -0.20, size: 0.96, tiltX: -0.22 }
 };
 
 const pendingCarMounts = [];
@@ -810,6 +911,35 @@ function createFallbackDriver(withRedBullHat = false) {
     return group;
 }
 
+function createBotDriverMesh(suitHex = 0x1e293b, helmetHex = 0xfacc15) {
+    const bot = new THREE.Group();
+
+    const torso = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.34, 0.4, 0.85, 10),
+        new THREE.MeshStandardMaterial({ color: suitHex, roughness: 0.55 })
+    );
+    torso.position.y = 0.42;
+    torso.castShadow = true;
+    bot.add(torso);
+
+    const helmet = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 12, 12),
+        new THREE.MeshStandardMaterial({ color: helmetHex, metalness: 0.35, roughness: 0.25 })
+    );
+    helmet.position.set(0, 1.04, 0.04);
+    helmet.castShadow = true;
+    bot.add(helmet);
+
+    const visor = new THREE.Mesh(
+        new THREE.BoxGeometry(0.38, 0.14, 0.18),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.15 })
+    );
+    visor.position.set(0, 1.05, 0.24);
+    bot.add(visor);
+
+    return bot;
+}
+
 function buildMaxCharacterModel(hatType, targetSize = 2.35) {
     const wearingRedBullHat = (hatType === 'redbull-hat');
 
@@ -863,10 +993,20 @@ function createCarContainer(carType, options = {}) {
 
     modelSlot.add(createFallbackBody(carType));
 
-    if (options.driverType) {
-        const cockpitDriver = createDriverWithHat(options.driverType, options.hatType || 'redbull-hat', 1.2);
-        cockpitDriver.position.set(0, 0.78, -0.1);
-        carRoot.add(cockpitDriver);
+    const seat = SEAT_CONFIG[carType] || { x: 0, y: 0.55, z: -0.2, size: 1.0, tiltX: -0.18 };
+    let seatedDriver = null;
+
+    if (options.isPlayer && options.driverType) {
+        seatedDriver = createDriverWithHat(options.driverType, options.hatType || 'redbull-hat', seat.size);
+        seatedDriver.position.set(seat.x, seat.y, seat.z);
+        seatedDriver.rotation.x = seat.tiltX;
+        carRoot.add(seatedDriver);
+    } else if (!options.isPlayer) {
+        seatedDriver = createBotDriverMesh(options.botSuitHex || 0x1e293b, options.botHelmetHex || 0xfacc15);
+        seatedDriver.scale.setScalar(seat.size * 0.85);
+        seatedDriver.position.set(seat.x, seat.y, seat.z);
+        seatedDriver.rotation.x = seat.tiltX;
+        carRoot.add(seatedDriver);
     }
 
     const flame = new THREE.Mesh(
@@ -893,7 +1033,7 @@ function createCarContainer(carType, options = {}) {
         pendingCarMounts.push(mountObj);
     }
 
-    return { mesh: carRoot, flame };
+    return { mesh: carRoot, flame, seatedDriver };
 }
 
 // ============================================================================
@@ -935,7 +1075,7 @@ let previewRotX = 0.08;
 function initPreview3D() {
     if (!previewContainer) return;
     previewScene = new THREE.Scene();
-    previewScene.background = new THREE.Color(0x0f172a);
+    previewScene.background = new THREE.Color(0x0b1324);
     previewScene.environment = scene.environment;
 
     const w = Math.max(260, previewContainer.clientWidth || 440);
@@ -958,7 +1098,7 @@ function initPreview3D() {
     const pLight2 = new THREE.AmbientLight(0x93c5fd, 0.75);
     previewScene.add(pLight2);
 
-    const grid = new THREE.GridHelper(10, 10, 0x334155, 0x1e293b);
+    const grid = new THREE.GridHelper(10, 10, 0x38bdf8, 0x1e293b);
     grid.position.y = -0.02;
     previewScene.add(grid);
 
@@ -1048,7 +1188,7 @@ function animatePreview3D() {
 loadAllGLBModels();
 
 // ============================================================================
-// 7. VẬT LÝ XE, VA CHẠM GIỮA CÁC XE (TÓE LỬA + NỔ XE) & AI 9 BOT
+// 7. VẬT LÝ XE, VA CHẠM GIỮA CÁC XE (TÓE LỬA + NỔ XE) & AI 9 BOT CÓ NGƯỜI LÁI
 // ============================================================================
 const menuScreen = document.getElementById('menu-screen');
 const countdownBanner = document.getElementById('countdown-banner');
@@ -1143,12 +1283,29 @@ window.addEventListener('resize', () => {
 });
 
 class Racer {
-    constructor({ carType = 'bugatti-divo', pos, isPlayer = false, skill = 1, driverType = null, hatType = 'redbull-hat' }) {
+    constructor({
+        carType = 'bugatti-divo',
+        pos,
+        isPlayer = false,
+        skill = 1,
+        driverType = null,
+        hatType = 'redbull-hat',
+        botSuitHex = 0x1e293b,
+        botHelmetHex = 0xfacc15
+    }) {
         this.carType = carType;
         this.isPlayer = isPlayer;
-        const model = createCarContainer(carType, { driverType, hatType });
+        const model = createCarContainer(carType, {
+            isPlayer,
+            driverType,
+            hatType,
+            botSuitHex,
+            botHelmetHex
+        });
         this.mesh = model.mesh;
         this.flame = model.flame;
+        this.seatedDriver = model.seatedDriver;
+        this.baseSeatTiltX = (SEAT_CONFIG[carType] && SEAT_CONFIG[carType].tiltX) || -0.18;
 
         this.mesh.position.copy(pos);
         this.angle = Math.PI / 2;
@@ -1171,6 +1328,7 @@ class Racer {
         this.pitTimer = 0;
         this.isBraking = false;
         this.collisionCooldown = 0;
+        this.steerLean = 0;
     }
 
     isFormulaOne() {
@@ -1239,10 +1397,18 @@ class Racer {
             return;
         }
 
+        const prevAngle = this.angle;
         if (this.isPlayer) {
             this.updatePlayer(maxSpeed);
         } else {
             this.updateBot(maxSpeed);
+        }
+
+        const turnDelta = this.angle - prevAngle;
+        this.steerLean = THREE.MathUtils.lerp(this.steerLean, turnDelta * 7.5, 0.2);
+        if (this.seatedDriver) {
+            this.seatedDriver.rotation.y = this.steerLean;
+            this.seatedDriver.rotation.x = this.baseSeatTiltX + (this.isBoosting ? 0.08 : 0);
         }
 
         this.mesh.position.x += Math.sin(this.angle) * this.speed;
@@ -1486,6 +1652,8 @@ function initRace() {
         'ferrari-f1', 'redbull-f1',   'ferrari-f1-2',
         'bugatti-divo', 'redbull-f1', 'ferrari-f1'
     ];
+    const botSuits = [0x1e3a8a, 0x991b1b, 0x0369a1, 0xb91c1c, 0x1d4ed8, 0x7c2d12, 0x0f766e, 0x312e81, 0x881337];
+    const botHelmets = [0xfacc15, 0xffffff, 0x38bdf8, 0xfef08a, 0xf97316, 0x22c55e, 0xf43f5e, 0xeab308, 0x60a5fa];
 
     for (let i = 0; i < 9; i++) {
         const [gx, gz] = gridPositions[i];
@@ -1493,7 +1661,9 @@ function initRace() {
             carType: botTypes[i],
             pos: new THREE.Vector3(gx, 0, gz),
             isPlayer: false,
-            skill: 0.90 + i * 0.012
+            skill: 0.90 + i * 0.012,
+            botSuitHex: botSuits[i],
+            botHelmetHex: botHelmets[i]
         }));
     }
 }
@@ -1506,8 +1676,8 @@ function updateTelemetryAndCamera() {
     } else if (cameraMode === 1) {
         offset = new THREE.Vector3(0, 6.5, -14.5);
     } else {
-        offset = new THREE.Vector3(0, 1.55, 0.9);
-        lookHeight = 1.25;
+        offset = new THREE.Vector3(0, 1.42, 0.45);
+        lookHeight = 1.18;
     }
 
     offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), player.angle);
@@ -1572,6 +1742,8 @@ function updateTelemetryAndCamera() {
 function animate() {
     if (!gameRunning) return;
     requestAnimationFrame(animate);
+    const nowSec = performance.now() * 0.001;
+    updateSpectators(nowSec);
     racers.forEach(r => r.update());
     resolveCarCollisions(racers);
     updateParticles();
