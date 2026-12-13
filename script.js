@@ -188,14 +188,12 @@ function createAsphaltTexture() {
         g.fillRect(x, y, 2, 2);
     }
 
-    // Vệt cao su bám lốp dọc các làn đua
     g.fillStyle = 'rgba(10, 12, 16, 0.46)';
     g.fillRect(88, 0, 28, 512);
     g.fillRect(146, 0, 28, 512);
     g.fillRect(338, 0, 28, 512);
     g.fillRect(396, 0, 28, 512);
 
-    // Vạch phân làn mảnh tinh tế
     g.fillStyle = 'rgba(248, 250, 252, 0.42)';
     for (let y = 0; y < 512; y += 64) {
         g.fillRect(254, y + 6, 4, 28);
@@ -458,7 +456,6 @@ function buildGrandstandWithCrowd(lengthX, rows, cols, faceDirZ) {
     const totalDepth = rows * rowDepth;
     const roofHeight = rows * rowHeight + 5.2;
 
-    // Cột chống mái khán đài tinh xảo
     const pillarGeo = new THREE.CylinderGeometry(0.28, 0.34, roofHeight, 10);
     [-0.45, -0.15, 0.15, 0.45].forEach(ratio => {
         const p = new THREE.Mesh(pillarGeo, railMat);
@@ -771,7 +768,7 @@ function updateSpectators(timeSec) {
 }
 
 // ============================================================================
-// 6. NẠP FILE MÔ HÌNH 3D: XE, MAX (ditmemay.glb / vuiqs.glb) & NGƯỜI LÁI BOT
+// 6. NẠP FILE MÔ HÌNH 3D: XE, MAX CHƯA ĐỘI MŨ (concak.glb) & MAX ĐỘI MŨ (vuiqs.glb)
 // ============================================================================
 const glbTemplates = {
     'bugatti-divo': null,
@@ -831,7 +828,7 @@ function loadAllGLBModels() {
         'ferrari-f1': 'f1kkk.glb',
         'ferrari-f1-2': 'cocancak.glb',
         'redbull-f1': 'redbull.glb',
-        'max-verstappen': 'ditmemay.glb',
+        'max-verstappen': 'concak.glb',
         'redbull-hat': 'rb.glb',
         'max-redbull': 'vuiqs.glb'
     };
@@ -1055,7 +1052,7 @@ function createCarContainer(carType, options = {}) {
 }
 
 // ============================================================================
-// 6B. XEM TRƯỚC 3D XOAY 360 ĐỘ: HIỂN THỊ CẢ XE VÀ NGƯỜI ĐÃ CHỌN
+// 6B. XEM TRƯỚC 3D XOAY 360 ĐỘ: HIỂN THỊ CẢ XE VÀ NGƯỜI/MŨ ĐÃ CHỌN
 // ============================================================================
 const previewContainer = document.getElementById('preview-canvas-container');
 const previewTitle = document.getElementById('preview-title');
@@ -1074,7 +1071,7 @@ const carLabels = {
     'redbull-f1': 'FORMULA 1 REDBULL'
 };
 const hatShortLabels = {
-    'none': 'THÁO MŨ',
+    'none': 'CHƯA ĐỘI MŨ',
     'redbull-hat': 'ĐỘI MŨ REDBULL'
 };
 
@@ -1090,7 +1087,7 @@ let previewRotX = 0.08;
 
 function updateConfirmationOnce() {
     if (!selectionConfirmation || !confirmedSummary) return;
-    confirmedSummary.textContent = `${carLabels[selectedCarType]} • MAX VERSTAPPEN (${hatShortLabels[selectedHatType]})`;
+    confirmedSummary.textContent = `MAX VERSTAPPEN • ${carLabels[selectedCarType]} • ${hatShortLabels[selectedHatType]}`;
     selectionConfirmation.classList.remove('hidden');
 }
 
@@ -1103,7 +1100,7 @@ function initPreview3D() {
     const w = Math.max(260, previewContainer.clientWidth || 420);
     const h = Math.max(200, previewContainer.clientHeight || 255);
     previewCamera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
-    previewCamera.position.set(0, 2.2, 8.2);
+    previewCamera.position.set(0, 2.25, 8.4);
     previewCamera.lookAt(0, 0.9, 0);
 
     previewRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -1165,13 +1162,12 @@ function refreshPreview3D() {
     previewSubject.clear();
 
     if (previewTitle) {
-        previewTitle.textContent = `${carLabels[selectedCarType]} + MAX VERSTAPPEN (${hatShortLabels[selectedHatType]})`;
+        previewTitle.textContent = `MAX VERSTAPPEN • ${carLabels[selectedCarType]} • ${hatShortLabels[selectedHatType]}`;
     }
 
     previewCamera.position.set(0, 2.25, 8.4);
     previewCamera.lookAt(0, 0.9, 0);
 
-    // 1. Cụm xe đã chọn bên trái
     const carGroup = new THREE.Group();
     carGroup.position.set(-1.65, 0, 0);
     const carSlot = new THREE.Group();
@@ -1185,7 +1181,6 @@ function refreshPreview3D() {
     carGroup.add(carSlot);
     previewSubject.add(carGroup);
 
-    // 2. Cụm nhân vật Max Verstappen đã chọn (đội hoặc tháo mũ RedBull) bên phải
     const driverGroup = new THREE.Group();
     driverGroup.position.set(2.25, 0, 0.4);
     driverGroup.add(buildMaxCharacterModel(selectedHatType, 2.45));
@@ -1222,8 +1217,9 @@ const startBtn = document.getElementById('start-btn');
 const garageLayout = document.querySelector('.garage-layout');
 const optionColumn = document.getElementById('option-column');
 const mainTabs = document.querySelectorAll('.main-tab');
-const panelCar = document.getElementById('panel-car');
 const panelDriver = document.getElementById('panel-driver');
+const panelCar = document.getElementById('panel-car');
+const panelHat = document.getElementById('panel-hat');
 const carOptions = document.querySelectorAll('.car-option');
 const driverOptions = document.querySelectorAll('.driver-option');
 const hatOptions = document.querySelectorAll('.hat-option');
@@ -1259,8 +1255,9 @@ function openCategoryTab(tabName) {
     if (optionColumn) optionColumn.classList.remove('hidden');
     if (garageLayout) garageLayout.classList.add('has-panel');
 
-    if (panelCar) panelCar.classList.toggle('hidden', tabName !== 'car');
     if (panelDriver) panelDriver.classList.toggle('hidden', tabName !== 'driver');
+    if (panelCar) panelCar.classList.toggle('hidden', tabName !== 'car');
+    if (panelHat) panelHat.classList.toggle('hidden', tabName !== 'hat');
 }
 
 mainTabs.forEach(tabBtn => {
@@ -1269,21 +1266,21 @@ mainTabs.forEach(tabBtn => {
     });
 });
 
-carOptions.forEach(btn => {
-    btn.addEventListener('click', () => {
-        carOptions.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        selectedCarType = btn.dataset.car;
-        updateConfirmationOnce();
-        refreshPreview3D();
-    });
-});
-
 driverOptions.forEach(btn => {
     btn.addEventListener('click', () => {
         driverOptions.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         selectedDriverType = 'max-verstappen';
+        updateConfirmationOnce();
+        refreshPreview3D();
+    });
+});
+
+carOptions.forEach(btn => {
+    btn.addEventListener('click', () => {
+        carOptions.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedCarType = btn.dataset.car;
         updateConfirmationOnce();
         refreshPreview3D();
     });
