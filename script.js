@@ -4,14 +4,14 @@
 const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
 
-const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 1600);
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 1800);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.18;
 renderer.outputEncoding = THREE.sRGBEncoding;
 container.appendChild(renderer.domElement);
 
@@ -22,18 +22,18 @@ function setupSkyAndEnvironment() {
     const ctx = skyCanvas.getContext('2d');
 
     const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0.00, '#1e4e8c');
-    grad.addColorStop(0.38, '#6ba4d9');
-    grad.addColorStop(0.49, '#e8eff7');
-    grad.addColorStop(0.51, '#6c757d');
-    grad.addColorStop(1.00, '#2d4722');
+    grad.addColorStop(0.00, '#143d73');
+    grad.addColorStop(0.36, '#5c9ad4');
+    grad.addColorStop(0.49, '#dce9f5');
+    grad.addColorStop(0.51, '#586552');
+    grad.addColorStop(1.00, '#243d1a');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 256);
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 22; i++) {
         ctx.beginPath();
-        ctx.ellipse((i * 67) % 512, 45 + (i % 5) * 14, 38, 7, 0, 0, Math.PI * 2);
+        ctx.ellipse((i * 59) % 512, 38 + (i % 6) * 12, 42, 7, 0, 0, Math.PI * 2);
         ctx.fill();
     }
 
@@ -41,21 +41,21 @@ function setupSkyAndEnvironment() {
     envTex.mapping = THREE.EquirectangularReflectionMapping;
     scene.environment = envTex;
     scene.background = envTex;
-    scene.fog = new THREE.FogExp2(0x9ec2e6, 0.0014);
+    scene.fog = new THREE.FogExp2(0x9ec2e6, 0.00115);
 }
 setupSkyAndEnvironment();
 
-const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3f6212, 0.8);
+const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x365314, 0.85);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.45);
-sunLight.position.set(180, 260, 140);
+const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.55);
+sunLight.position.set(190, 270, 145);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.width = 2048;
 sunLight.shadow.mapSize.height = 2048;
 sunLight.shadow.camera.near = 20;
-sunLight.shadow.camera.far = 850;
-const shadowBound = 310;
+sunLight.shadow.camera.far = 900;
+const shadowBound = 320;
 sunLight.shadow.camera.left = -shadowBound;
 sunLight.shadow.camera.right = shadowBound;
 sunLight.shadow.camera.top = shadowBound;
@@ -169,7 +169,7 @@ class SoundFX {
 const soundFX = new SoundFX();
 
 // ============================================================================
-// 3. VÂN MẶT ĐƯỜNG NHỰA & CỎ TỰ NHIÊN
+// 3. VÂN MẶT ĐƯỜNG NHỰA CHI TIẾT, VỆT LỐP & CỎ TỰ NHIÊN
 // ============================================================================
 function createAsphaltTexture() {
     const c = document.createElement('canvas');
@@ -177,24 +177,28 @@ function createAsphaltTexture() {
     c.height = 512;
     const g = c.getContext('2d');
 
-    g.fillStyle = '#2d3138';
+    g.fillStyle = '#252930';
     g.fillRect(0, 0, 512, 512);
 
-    for (let i = 0; i < 18000; i++) {
+    for (let i = 0; i < 22000; i++) {
         const x = Math.random() * 512;
         const y = Math.random() * 512;
-        const v = 35 + Math.floor(Math.random() * 35);
+        const v = 30 + Math.floor(Math.random() * 34);
         g.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
         g.fillRect(x, y, 2, 2);
     }
 
-    g.fillStyle = 'rgba(20, 22, 26, 0.32)';
-    g.fillRect(110, 0, 38, 512);
-    g.fillRect(364, 0, 38, 512);
+    // Vệt cao su bám lốp trên hai làn đua
+    g.fillStyle = 'rgba(12, 14, 18, 0.42)';
+    g.fillRect(92, 0, 26, 512);
+    g.fillRect(148, 0, 26, 512);
+    g.fillRect(338, 0, 26, 512);
+    g.fillRect(394, 0, 26, 512);
 
-    g.fillStyle = 'rgba(255, 255, 255, 0.25)';
+    // Vạch đứt giữa đường
+    g.fillStyle = 'rgba(248, 250, 252, 0.35)';
     for (let y = 0; y < 512; y += 64) {
-        g.fillRect(253, y, 6, 32);
+        g.fillRect(253, y, 6, 30);
     }
 
     const tex = new THREE.CanvasTexture(c);
@@ -209,17 +213,17 @@ function createGrassTexture() {
     c.width = 512;
     c.height = 512;
     const g = c.getContext('2d');
-    g.fillStyle = '#3d6b28';
+    g.fillStyle = '#335e22';
     g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 12000; i++) {
-        const shade = 45 + Math.floor(Math.random() * 45);
-        g.fillStyle = `rgb(${Math.floor(shade * 0.65)}, ${shade + 42}, ${Math.floor(shade * 0.45)})`;
+    for (let i = 0; i < 16000; i++) {
+        const shade = 38 + Math.floor(Math.random() * 48);
+        g.fillStyle = `rgb(${Math.floor(shade * 0.62)}, ${shade + 44}, ${Math.floor(shade * 0.42)})`;
         g.fillRect(Math.random() * 512, Math.random() * 512, 2, 4);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(60, 60);
+    tex.repeat.set(70, 70);
     return tex;
 }
 
@@ -342,7 +346,7 @@ function updateParticles() {
 }
 
 // ============================================================================
-// 5. MAP ĐƯỜNG ĐUA CHÍNH (map_tk.glb) & LỚP DỰ PHÒNG (TỰ ẨN KHI CÓ map_tk.glb)
+// 5. ĐƯỜNG ĐUA CHÂN THỰC TỰ DỰNG (KHÔNG DÙNG map_tk.glb)
 // ============================================================================
 const trackPoints = [
     new THREE.Vector3(0, 0, -170),
@@ -360,15 +364,7 @@ const trackCurve = new THREE.CatmullRomCurve3(trackPoints, true);
 const pitStopPos = new THREE.Vector3(0, 0, -138);
 const ROAD_WIDTH = 40;
 let sampledTrackPoints = [];
-let trackMapGroup = null;
-let fallbackTrackGroup = null;
-let customMapLoaded = false;
-
-function setFallbackTrackVisible(visible) {
-    if (fallbackTrackGroup) {
-        fallbackTrackGroup.visible = visible;
-    }
-}
+let circuitGroup = null;
 
 function buildGuardrailSegment(targetGroup, parentPos, angle, dist, offsetX, railMat, postMat, reflectorMat, drawPost) {
     const lowerBeam = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.42, dist + 1.25), railMat);
@@ -406,119 +402,170 @@ function buildGuardrailSegment(targetGroup, parentPos, angle, dist, offsetX, rai
     }
 }
 
-function addTracksideProps(targetGroup, midX, midZ, angle, side, postSteelMat) {
+function addTracksideScenery(targetGroup, midX, midZ, angle, side, index, postSteelMat) {
     const propGroup = new THREE.Group();
     propGroup.position.set(midX, 0, midZ);
     propGroup.rotation.y = angle;
 
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 9.5, 8), postSteelMat);
-    pole.position.set(side * (ROAD_WIDTH / 2 + 4.8), 4.75, 0);
+    // Cột đèn chiếu sáng đường đua
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 10.5, 8), postSteelMat);
+    pole.position.set(side * (ROAD_WIDTH / 2 + 4.5), 5.25, 0);
     pole.castShadow = true;
     propGroup.add(pole);
 
     const lampHead = new THREE.Mesh(
-        new THREE.BoxGeometry(1.4, 0.35, 0.65),
+        new THREE.BoxGeometry(1.6, 0.38, 0.75),
         new THREE.MeshBasicMaterial({ color: 0xfffbeb })
     );
-    lampHead.position.set(side * (ROAD_WIDTH / 2 + 4.0), 9.4, 0);
+    lampHead.position.set(side * (ROAD_WIDTH / 2 + 3.6), 10.4, 0);
     propGroup.add(lampHead);
 
-    const treeDist = ROAD_WIDTH / 2 + 12 + ((Math.abs(Math.round(midX + midZ)) % 7) * 1.4);
+    // Biển quảng cáo dọc đường xen kẽ
+    if (index % 48 === 0) {
+        const boardColors = [0xdc2626, 0x1d4ed8, 0x0f766e, 0xd97706];
+        const boardMat = new THREE.MeshStandardMaterial({
+            color: boardColors[(index / 48) % boardColors.length],
+            roughness: 0.4,
+            metalness: 0.2
+        });
+        const adBoard = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.2, 8.5), boardMat);
+        adBoard.position.set(side * (ROAD_WIDTH / 2 + 3.2), 1.3, 0);
+        adBoard.castShadow = true;
+        propGroup.add(adBoard);
+    }
+
+    // Cụm cây xanh nhiều tầng chân thực bên ngoài đường đua
+    const treeDist = ROAD_WIDTH / 2 + 13 + ((Math.abs(Math.round(midX + midZ)) % 8) * 1.6);
     const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.35, 0.55, 2.8, 7),
-        new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 })
+        new THREE.CylinderGeometry(0.32, 0.56, 3.2, 8),
+        new THREE.MeshStandardMaterial({ color: 0x4a2e19, roughness: 0.92 })
     );
-    trunk.position.set(side * treeDist, 1.4, 0);
+    trunk.position.set(side * treeDist, 1.6, 0);
     trunk.castShadow = true;
     propGroup.add(trunk);
 
-    const crown = new THREE.Mesh(
-        new THREE.ConeGeometry(2.4, 5.5, 8),
-        new THREE.MeshStandardMaterial({ color: 0x2d6a32, roughness: 0.85 })
-    );
-    crown.position.set(side * treeDist, 5.1, 0);
-    crown.castShadow = true;
-    propGroup.add(crown);
+    const foliageMat1 = new THREE.MeshStandardMaterial({ color: 0x245926, roughness: 0.85 });
+    const foliageMat2 = new THREE.MeshStandardMaterial({ color: 0x2f6e2e, roughness: 0.85 });
+
+    const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(2.3, 1), foliageMat1);
+    c1.position.set(side * treeDist, 4.4, 0);
+    c1.scale.set(1.1, 1.25, 1.1);
+    c1.castShadow = true;
+    propGroup.add(c1);
+
+    const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.65, 1), foliageMat2);
+    c2.position.set(side * treeDist + side * 0.9, 5.7, 0.6);
+    c2.castShadow = true;
+    propGroup.add(c2);
 
     targetGroup.add(propGroup);
 }
 
-function loadCustomTrackMapGLB() {
-    if (!THREE.GLTFLoader) return;
-    const loader = new THREE.GLTFLoader();
-
-    loader.load(
-        'map_tk.glb',
-        (gltf) => {
-            if (trackMapGroup) {
-                scene.remove(trackMapGroup);
-            }
-            const raw = gltf.scene;
-            raw.traverse(obj => {
-                if (obj.isMesh) {
-                    obj.castShadow = true;
-                    obj.receiveShadow = true;
-                }
-            });
-
-            const box = new THREE.Box3().setFromObject(raw);
-            const size = new THREE.Vector3();
-            box.getSize(size);
-            const maxDim = Math.max(size.x, size.z) || 1;
-            const scale = 540 / maxDim;
-            raw.scale.multiplyScalar(scale);
-
-            const scaledBox = new THREE.Box3().setFromObject(raw);
-            const center = new THREE.Vector3();
-            scaledBox.getCenter(center);
-            raw.position.x -= center.x;
-            raw.position.z -= center.z;
-            raw.position.y -= scaledBox.min.y;
-
-            trackMapGroup = new THREE.Group();
-            trackMapGroup.add(raw);
-            scene.add(trackMapGroup);
-
-            customMapLoaded = true;
-            setFallbackTrackVisible(false);
-        },
-        undefined,
-        (err) => {
-            console.warn('Chưa tải được map_tk.glb:', err);
-            customMapLoaded = false;
-            setFallbackTrackVisible(true);
-        }
+function buildDistantHillsAndGrandstands(targetGroup, postSteelMat) {
+    // Khán đài chính khu xuất phát
+    const standBase = new THREE.Mesh(
+        new THREE.BoxGeometry(280, 14, 28),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75, metalness: 0.2 })
     );
+    standBase.position.set(0, 7, -214);
+    standBase.castShadow = true;
+    standBase.receiveShadow = true;
+    targetGroup.add(standBase);
+
+    const standRoof = new THREE.Mesh(
+        new THREE.BoxGeometry(286, 1.6, 32),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.4 })
+    );
+    standRoof.position.set(0, 16.5, -212);
+    standRoof.rotation.x = 0.12;
+    standRoof.castShadow = true;
+    targetGroup.add(standRoof);
+
+    // Khán đài phụ phía nam
+    const southStand = new THREE.Mesh(
+        new THREE.BoxGeometry(220, 11, 20),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.78 })
+    );
+    southStand.position.set(0, 5.5, 214);
+    southStand.castShadow = true;
+    targetGroup.add(southStand);
+
+    // Đồi núi bao quanh vùng xa tạo chiều sâu chân thực
+    const hillMat = new THREE.MeshStandardMaterial({ color: 0x3b6928, roughness: 0.95 });
+    const hillCoords = [
+        [-420, -320, 130, 52], [0, -380, 155, 64], [420, -320, 140, 58],
+        [-460, 40, 150, 62],  [460, 40, 150, 60],
+        [-400, 350, 145, 56], [0, 410, 165, 68],  [400, 350, 135, 54]
+    ];
+    hillCoords.forEach(([hx, hz, radius, height]) => {
+        const hill = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 18), hillMat);
+        hill.position.set(hx, height * 0.45 - 1, hz);
+        hill.receiveShadow = true;
+        targetGroup.add(hill);
+    });
+
+    // Cổng xuất phát / về đích
+    const gantryPillarGeo = new THREE.BoxGeometry(1.5, 13.5, 1.5);
+    [-22, 22].forEach(zPos => {
+        const pillar = new THREE.Mesh(gantryPillarGeo, postSteelMat);
+        pillar.position.set(-10, 6.75, -170 + zPos);
+        pillar.castShadow = true;
+        targetGroup.add(pillar);
+    });
+    const gantryBeam = new THREE.Mesh(
+        new THREE.BoxGeometry(2.4, 2.4, 46),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.3 })
+    );
+    gantryBeam.position.set(-10, 13.2, -170);
+    gantryBeam.castShadow = true;
+    targetGroup.add(gantryBeam);
+
+    const redStripe = new THREE.Mesh(
+        new THREE.BoxGeometry(2.5, 0.5, 45.6),
+        new THREE.MeshBasicMaterial({ color: 0xe10600 })
+    );
+    redStripe.position.set(-10, 13.2, -170);
+    targetGroup.add(redStripe);
 }
 
 function buildCircuit() {
-    if (fallbackTrackGroup) {
-        scene.remove(fallbackTrackGroup);
+    if (circuitGroup) {
+        scene.remove(circuitGroup);
     }
-    fallbackTrackGroup = new THREE.Group();
-    scene.add(fallbackTrackGroup);
+    circuitGroup = new THREE.Group();
+    scene.add(circuitGroup);
 
+    // Mặt cỏ nền rộng lớn
     const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(2200, 2200),
-        new THREE.MeshStandardMaterial({ map: createGrassTexture(), roughness: 0.95 })
+        new THREE.PlaneGeometry(2400, 2400),
+        new THREE.MeshStandardMaterial({ map: createGrassTexture(), roughness: 0.94 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
-    fallbackTrackGroup.add(ground);
+    circuitGroup.add(ground);
 
-    sampledTrackPoints = trackCurve.getSpacedPoints(400);
+    // Vùng đường chạy thoát hiểm (run-off asphalt) quanh đường đua
+    const runoffBase = new THREE.Mesh(
+        new THREE.BoxGeometry(560, 0.14, 400),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 })
+    );
+    runoffBase.position.set(0, 0.07, 2.5);
+    runoffBase.receiveShadow = true;
+    circuitGroup.add(runoffBase);
+
+    sampledTrackPoints = trackCurve.getSpacedPoints(420);
     const asphaltMat = new THREE.MeshStandardMaterial({
         map: createAsphaltTexture(),
-        roughness: 0.78,
-        metalness: 0.12
+        roughness: 0.76,
+        metalness: 0.14
     });
     const whiteLineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
-    const railSteelMat = new THREE.MeshStandardMaterial({ color: 0xd8dee9, metalness: 0.82, roughness: 0.25 });
-    const postSteelMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.85, roughness: 0.35 });
+    const railSteelMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.24 });
+    const postSteelMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.35 });
     const reflRedMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
     const reflWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const curbRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
-    const curbWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.5 });
+    const curbRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
+    const curbWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
 
     for (let i = 0; i < sampledTrackPoints.length - 1; i++) {
         const p1 = sampledTrackPoints[i];
@@ -528,28 +575,28 @@ function buildCircuit() {
         const midX = (p1.x + p2.x) / 2;
         const midZ = (p1.z + p2.z) / 2;
 
-        const seg = new THREE.Mesh(new THREE.BoxGeometry(ROAD_WIDTH, 0.22, dist + 1.2), asphaltMat);
-        seg.position.set(midX, 0.11, midZ);
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(ROAD_WIDTH, 0.24, dist + 1.2), asphaltMat);
+        seg.position.set(midX, 0.12, midZ);
         seg.rotation.y = angle;
         seg.receiveShadow = true;
-        fallbackTrackGroup.add(seg);
+        circuitGroup.add(seg);
 
         const reflMat = (i % 4 < 2) ? reflRedMat : reflWhiteMat;
 
         [-1, 1].forEach(side => {
-            const edgeLine = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.25, dist + 1.1), whiteLineMat);
+            const edgeLine = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.27, dist + 1.1), whiteLineMat);
             edgeLine.position.copy(seg.position);
             edgeLine.rotation.y = angle;
             edgeLine.translateX(side * (ROAD_WIDTH / 2 - 1.4));
-            fallbackTrackGroup.add(edgeLine);
+            circuitGroup.add(edgeLine);
 
             const curbMat = (i % 4 < 2) ? curbRedMat : curbWhiteMat;
-            const curb = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.34, dist + 1.1), curbMat);
+            const curb = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.34, dist + 1.1), curbMat);
             curb.position.copy(seg.position);
             curb.rotation.y = angle;
-            curb.translateX(side * (ROAD_WIDTH / 2 + 0.4));
+            curb.translateX(side * (ROAD_WIDTH / 2 + 0.45));
             curb.receiveShadow = true;
-            fallbackTrackGroup.add(curb);
+            circuitGroup.add(curb);
 
             const isPitOpening = (
                 side === 1 &&
@@ -558,9 +605,9 @@ function buildCircuit() {
             );
 
             if (!isPitOpening) {
-                const guardrailOffset = side * (ROAD_WIDTH / 2 + 1.8);
+                const guardrailOffset = side * (ROAD_WIDTH / 2 + 1.9);
                 buildGuardrailSegment(
-                    fallbackTrackGroup,
+                    circuitGroup,
                     seg.position,
                     angle,
                     dist,
@@ -573,11 +620,12 @@ function buildCircuit() {
             }
 
             if (i % 24 === 0) {
-                addTracksideProps(fallbackTrackGroup, midX, midZ, angle, side, postSteelMat);
+                addTracksideScenery(circuitGroup, midX, midZ, angle, side, i, postSteelMat);
             }
         });
     }
 
+    // Ô xuất phát
     const gridSlots = [
         [-105, -176], [-105, -164],
         [-86, -176],  [-86, -164],
@@ -586,69 +634,45 @@ function buildCircuit() {
         [-29, -176],  [-29, -164]
     ];
     gridSlots.forEach(([gx, gz]) => {
-        const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.26, 3.6), whiteLineMat);
-        b1.position.set(gx, 0.14, gz);
-        fallbackTrackGroup.add(b1);
-        const b2 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.26, 0.45), whiteLineMat);
-        b2.position.set(gx + 1.2, 0.14, gz - 1.6);
-        fallbackTrackGroup.add(b2);
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.28, 3.6), whiteLineMat);
+        b1.position.set(gx, 0.15, gz);
+        circuitGroup.add(b1);
+        const b2 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.28, 0.45), whiteLineMat);
+        b2.position.set(gx + 1.2, 0.15, gz - 1.6);
+        circuitGroup.add(b2);
     });
 
-    const grandstand = new THREE.Mesh(
-        new THREE.BoxGeometry(270, 24, 26),
-        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 })
-    );
-    grandstand.position.set(0, 12, -212);
-    grandstand.castShadow = true;
-    fallbackTrackGroup.add(grandstand);
+    buildDistantHillsAndGrandstands(circuitGroup, postSteelMat);
 
-    const gantryPillarGeo = new THREE.BoxGeometry(1.4, 13, 1.4);
-    [-22, 22].forEach(zPos => {
-        const pillar = new THREE.Mesh(gantryPillarGeo, postSteelMat);
-        pillar.position.set(-10, 6.5, -170 + zPos);
-        fallbackTrackGroup.add(pillar);
-    });
-    const gantryBeam = new THREE.Mesh(
-        new THREE.BoxGeometry(2.2, 2.2, 46),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6 })
-    );
-    gantryBeam.position.set(-10, 12.5, -170);
-    fallbackTrackGroup.add(gantryBeam);
-
+    // Đường Pit & ô sửa xe
     const pitLane = new THREE.Mesh(
-        new THREE.BoxGeometry(195, 0.23, 14),
+        new THREE.BoxGeometry(195, 0.25, 14),
         new THREE.MeshStandardMaterial({ color: 0x1e222a, roughness: 0.85 })
     );
-    pitLane.position.set(0, 0.12, -138);
+    pitLane.position.set(0, 0.13, -138);
     pitLane.receiveShadow = true;
-    fallbackTrackGroup.add(pitLane);
+    circuitGroup.add(pitLane);
 
     const pitOuterRail = new THREE.Mesh(new THREE.BoxGeometry(196, 1.1, 0.4), railSteelMat);
     pitOuterRail.position.set(0, 0.65, -130.5);
     pitOuterRail.castShadow = true;
-    fallbackTrackGroup.add(pitOuterRail);
+    circuitGroup.add(pitOuterRail);
 
     const pitInnerRail = new THREE.Mesh(new THREE.BoxGeometry(134, 1.0, 0.4), railSteelMat);
     pitInnerRail.position.set(0, 0.6, -146.5);
     pitInnerRail.castShadow = true;
-    fallbackTrackGroup.add(pitInnerRail);
+    circuitGroup.add(pitInnerRail);
 
     const pitBox = new THREE.Mesh(
-        new THREE.BoxGeometry(22, 0.27, 9.5),
+        new THREE.BoxGeometry(22, 0.29, 9.5),
         new THREE.MeshBasicMaterial({ color: 0xfacc15 })
     );
-    pitBox.position.set(pitStopPos.x, 0.15, pitStopPos.z);
-    fallbackTrackGroup.add(pitBox);
-
-    if (customMapLoaded) {
-        setFallbackTrackVisible(false);
-    }
-
-    loadCustomTrackMapGLB();
+    pitBox.position.set(pitStopPos.x, 0.16, pitStopPos.z);
+    circuitGroup.add(pitBox);
 }
 
 // ============================================================================
-// 6. NẠP FILE MÔ HÌNH 3D: XE, NGƯỜI CHƠI (ditmemay.glb) & MŨ (rb.glb)
+// 6. NẠP FILE MÔ HÌNH 3D: XE, NGƯỜI CHƠI (ditmemay.glb) & MŨ ĐỘI MẶT/ĐẦU (rb.glb)
 // ============================================================================
 const glbTemplates = {
     'bugatti-divo': null,
@@ -658,6 +682,20 @@ const glbTemplates = {
     'max-verstappen': null,
     'redbull-hat': null
 };
+
+// Điểm bám mũ thẳng lên phần đầu/mặt nhân vật người chơi (có thể chỉnh nhanh nếu cần)
+const HAT_ANCHOR = {
+    'redbull-hat': {
+        size: 0.78,
+        heightRatio: 0.86, // bám vào vùng đầu/mặt phía trên thân nhân vật
+        offsetX: 0,
+        offsetY: -0.06,
+        offsetZ: 0.08, // nhích nhẹ ra phía trước để đội sát vùng đầu/mặt
+        rotY: 0,
+        rotX: 0
+    }
+};
+
 const pendingCarMounts = [];
 const pendingDriverMounts = [];
 const pendingHatMounts = [];
@@ -802,24 +840,55 @@ function createFallbackHat(hatType) {
     if (hatType === 'redbull-hat') {
         const capMat = new THREE.MeshStandardMaterial({ color: 0x172554, metalness: 0.2, roughness: 0.45 });
         const brimMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.37, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), capMat);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), capMat);
         dome.position.y = 0.02;
         group.add(dome);
-        const brim = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.05, 0.42), brimMat);
+        const brim = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.05, 0.44), brimMat);
         brim.position.set(0, 0.02, 0.28);
         group.add(brim);
     }
     return group;
 }
 
-function attachHatToDriver(driverHolder, hatType) {
-    const hatSlot = new THREE.Group();
-    const box = new THREE.Box3().setFromObject(driverHolder);
-    const topY = isFinite(box.max.y) ? box.max.y : 1.85;
-    hatSlot.position.set(0, topY - 0.04, 0);
-    driverHolder.add(hatSlot);
+// Gắn mũ thẳng vào vùng đầu/mặt nhân vật người chơi
+function attachHatToFaceOrHead(driverHolder, hatType) {
+    const existingHatSlot = driverHolder.getObjectByName('driver-hat-slot');
+    if (existingHatSlot) {
+        driverHolder.remove(existingHatSlot);
+    }
 
     if (!hatType || hatType === 'none') return;
+
+    const cfg = HAT_ANCHOR[hatType] || {
+        size: 0.78,
+        heightRatio: 0.86,
+        offsetX: 0,
+        offsetY: -0.06,
+        offsetZ: 0.08,
+        rotY: 0,
+        rotX: 0
+    };
+
+    const hatSlot = new THREE.Group();
+    hatSlot.name = 'driver-hat-slot';
+
+    const box = new THREE.Box3().setFromObject(driverHolder);
+    const minY = isFinite(box.min.y) ? box.min.y : 0;
+    const maxY = isFinite(box.max.y) ? box.max.y : 1.9;
+    const center = isFinite(box.getCenter(new THREE.Vector3()).x)
+        ? box.getCenter(new THREE.Vector3())
+        : new THREE.Vector3(0, 0.95, 0);
+
+    const anchorY = minY + (maxY - minY) * cfg.heightRatio + cfg.offsetY;
+
+    hatSlot.position.set(
+        center.x + cfg.offsetX,
+        anchorY,
+        center.z + cfg.offsetZ
+    );
+    hatSlot.rotation.y = cfg.rotY;
+    hatSlot.rotation.x = cfg.rotX;
+    driverHolder.add(hatSlot);
 
     hatSlot.add(createFallbackHat(hatType));
 
@@ -827,7 +896,7 @@ function attachHatToDriver(driverHolder, hatType) {
         hatType,
         applyLoadedModel(rawScene) {
             hatSlot.clear();
-            hatSlot.add(normalizeGLBModel(rawScene, 0.72));
+            hatSlot.add(normalizeGLBModel(rawScene, cfg.size));
         }
     };
 
@@ -838,14 +907,14 @@ function attachHatToDriver(driverHolder, hatType) {
     }
 }
 
-function createDriverWithHat(driverType, hatType, targetSize = 1.9) {
+function createDriverWithHat(driverType, hatType, targetSize = 1.95) {
     const driverRoot = new THREE.Group();
     const bodySlot = new THREE.Group();
     driverRoot.add(bodySlot);
 
     const fallback = createFallbackDriver(driverType);
     bodySlot.add(fallback);
-    attachHatToDriver(fallback, hatType);
+    attachHatToFaceOrHead(fallback, hatType);
 
     const mountDriver = {
         driverType,
@@ -853,7 +922,7 @@ function createDriverWithHat(driverType, hatType, targetSize = 1.9) {
             bodySlot.clear();
             const normalized = normalizeGLBModel(rawScene, targetSize);
             bodySlot.add(normalized);
-            attachHatToDriver(normalized, hatType);
+            attachHatToFaceOrHead(normalized, hatType);
         }
     };
 
@@ -874,8 +943,8 @@ function createCarContainer(carType, options = {}) {
     modelSlot.add(createFallbackBody(carType));
 
     if (options.driverType) {
-        const cockpitDriver = createDriverWithHat(options.driverType, options.hatType || 'none', 1.15);
-        cockpitDriver.position.set(0, 0.75, -0.15);
+        const cockpitDriver = createDriverWithHat(options.driverType, options.hatType || 'none', 1.2);
+        cockpitDriver.position.set(0, 0.78, -0.1);
         carRoot.add(cockpitDriver);
     }
 
@@ -939,8 +1008,8 @@ let previewSubject = null;
 let isDraggingPreview = false;
 let prevPointerX = 0;
 let prevPointerY = 0;
-let previewRotY = 0.6;
-let previewRotX = 0.15;
+let previewRotY = 0.55;
+let previewRotX = 0.12;
 
 function initPreview3D() {
     if (!previewContainer) return;
@@ -1033,10 +1102,10 @@ function refreshPreview3D() {
         if (previewTitle) {
             previewTitle.textContent = `${driverLabels[selectedDriverType]} • ${hatLabels[selectedHatType]}`;
         }
-        previewCamera.position.set(0, 1.45, 3.6);
-        previewCamera.lookAt(0, 0.95, 0);
+        previewCamera.position.set(0, 1.45, 3.5);
+        previewCamera.lookAt(0, 1.0, 0);
 
-        const driverModel = createDriverWithHat(selectedDriverType, selectedHatType, 1.9);
+        const driverModel = createDriverWithHat(selectedDriverType, selectedHatType, 1.95);
         previewSubject.add(driverModel);
     }
 }
