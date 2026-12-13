@@ -9,41 +9,94 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 </head>
 <body>
-    <!-- Bảng thi đấu & Chọn 4 dòng xe -->
+    <!-- Màn hình chính: 2 mục XE & NGƯỜI -->
     <div id="menu-screen" class="screen">
         <div class="board">
             <div class="badge">WORLD CIRCUIT CHAMPIONSHIP</div>
             <h1>GRAND PRIX 3D RACING</h1>
             <p class="subtitle">3 Vòng đua | 1 Tay đua vs 9 Bot AI | Va chạm tóe lửa & Nổ xe thực tế</p>
 
-            <div class="car-picker four-cols">
-                <button type="button" class="car-option active" data-car="bugatti-divo">
-                    <span class="car-tag bugatti-orig">HYPERCAR</span>
-                    <span class="car-title">BUGATTI DIVO</span>
-                    <span class="car-spec">bugati_divo.glb | Màu gốc</span>
-                </button>
-                <button type="button" class="car-option" data-car="ferrari-f1">
-                    <span class="car-tag ferrari-orig">FORMULA 1</span>
-                    <span class="car-title">F1 FERARI MINI</span>
-                    <span class="car-spec">f1kkk.glb | Màu gốc</span>
-                </button>
-                <button type="button" class="car-option" data-car="ferrari-f1-2">
-                    <span class="car-tag ferrari-alt">FORMULA 1</span>
-                    <span class="car-title">FERRARI FORMULA 1 #2</span>
-                    <span class="car-spec">cocancak.glb | Màu gốc</span>
-                </button>
-                <button type="button" class="car-option" data-car="redbull-f1">
-                    <span class="car-tag redbull-orig">FORMULA 1</span>
-                    <span class="car-title">FORMULA 1 REDBULL</span>
-                    <span class="car-spec">redbull.glb | Màu gốc</span>
-                </button>
+            <!-- 2 tab mục chính -->
+            <div class="main-tabs">
+                <button type="button" class="main-tab active" data-tab="car">🏎️ XE</button>
+                <button type="button" class="main-tab" data-tab="driver">🪖 NGƯỜI</button>
+            </div>
+
+            <div class="garage-layout">
+                <!-- Cột trái: Tùy chọn theo mục đang mở -->
+                <div class="option-column">
+                    <!-- Mục XE -->
+                    <div id="panel-car" class="tab-panel active">
+                        <div class="panel-heading">TÙY CHỌN XE</div>
+                        <div class="car-picker">
+                            <button type="button" class="car-option active" data-car="bugatti-divo">
+                                <span class="car-tag bugatti-orig">HYPERCAR</span>
+                                <span class="car-title">BUGATTI DIVO</span>
+                                <span class="car-spec">bugati_divo.glb</span>
+                            </button>
+                            <button type="button" class="car-option" data-car="ferrari-f1">
+                                <span class="car-tag ferrari-orig">FORMULA 1</span>
+                                <span class="car-title">F1 FERARI MINI</span>
+                                <span class="car-spec">f1kkk.glb</span>
+                            </button>
+                            <button type="button" class="car-option" data-car="ferrari-f1-2">
+                                <span class="car-tag ferrari-alt">FORMULA 1</span>
+                                <span class="car-title">FERRARI FORMULA 1 #2</span>
+                                <span class="car-spec">cocancak.glb</span>
+                            </button>
+                            <button type="button" class="car-option" data-car="redbull-f1">
+                                <span class="car-tag redbull-orig">FORMULA 1</span>
+                                <span class="car-title">FORMULA 1 REDBULL</span>
+                                <span class="car-spec">redbull.glb</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Mục NGƯỜI: 2 mục nhỏ (Người chơi & Mũ) -->
+                    <div id="panel-driver" class="tab-panel">
+                        <div class="sub-section">
+                            <div class="panel-heading">1. NGƯỜI CHƠI</div>
+                            <div class="sub-list">
+                                <button type="button" class="driver-option active" data-driver="max-verstappen">
+                                    <span class="car-title">MAX VERSTAPPEN</span>
+                                    <span class="car-spec">File: ditmemay.glb</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="sub-section">
+                            <div class="panel-heading">2. MŨ ĐỘI</div>
+                            <div class="sub-list">
+                                <button type="button" class="hat-option" data-hat="none">
+                                    <span class="car-title">KHÔNG ĐỘI MŨ</span>
+                                    <span class="car-spec">Mặc định</span>
+                                </button>
+                                <button type="button" class="hat-option active" data-hat="redbull-hat">
+                                    <span class="car-title">MŨ REDBULL</span>
+                                    <span class="car-spec">File: rb.glb</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cột phải: Khung xem trước 3D xoay 360 độ -->
+                <div class="preview-column">
+                    <div class="preview-header">
+                        <span id="preview-title">BUGATTI DIVO</span>
+                        <span class="preview-hint">Kéo chuột / chạm để xoay 360°</span>
+                    </div>
+                    <div id="preview-canvas-container"></div>
+                    <div id="preview-summary" class="preview-summary">
+                        Xe: BUGATTI DIVO | Người chơi: MAX VERSTAPPEN | Mũ: MŨ REDBULL
+                    </div>
+                </div>
             </div>
 
             <div class="controls-info">
                 <div class="ctrl-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> hoặc <kbd>⬆️⬇️⬅️➡️</kbd> <span>Tăng ga, phanh lùi & đánh lái</span></div>
                 <div class="ctrl-row"><kbd>SPACE</kbd> <span>Kích hoạt Nitro Boost khi thanh năng lượng đạt 100%</span></div>
                 <div class="ctrl-row"><kbd>C</kbd> <span>Đổi góc nhìn Camera (Đuổi sát xe / Toàn cảnh / Mui xe)</span></div>
-                <div class="ctrl-row"><kbd>💥</kbd> <span>Tránh tông tốc độ cao vào xe khác để không bị nổ xe; vào ô vàng Pit để sửa xe & thay lốp</span></div>
             </div>
 
             <button id="start-btn" type="button">VÀO ĐƯỜNG ĐUA</button>
