@@ -9,14 +9,14 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 </head>
 <body>
-    <!-- Bảng thi đấu & Chọn xe -->
+    <!-- Bảng thi đấu & Chọn 3 dòng xe -->
     <div id="menu-screen" class="screen">
         <div class="board">
             <div class="badge">WORLD CIRCUIT CHAMPIONSHIP</div>
             <h1>GRAND PRIX 3D RACING</h1>
             <p class="subtitle">3 Vòng đua | 1 Tay đua vs 9 Bot AI | Va chạm tóe lửa & Nổ xe thực tế</p>
 
-            <div class="car-picker">
+            <div class="car-picker three-cols">
                 <button type="button" class="car-option active" data-car="bugatti-divo">
                     <span class="car-tag bugatti-orig">HYPERCAR</span>
                     <span class="car-title">BUGATTI DIVO</span>
@@ -24,8 +24,13 @@
                 </button>
                 <button type="button" class="car-option" data-car="ferrari-f1">
                     <span class="car-tag ferrari-orig">FORMULA 1</span>
-                    <span class="car-title">FERRARI F1</span>
+                    <span class="car-title">FERRARI F1 #1</span>
                     <span class="car-spec">f1kkk.glb | Màu gốc</span>
+                </button>
+                <button type="button" class="car-option" data-car="ferrari-f1-2">
+                    <span class="car-tag ferrari-alt">FORMULA 1</span>
+                    <span class="car-title">FERRARI FORMULA 1 #2</span>
+                    <span class="car-spec">cocancak.glb | Màu gốc</span>
                 </button>
             </div>
 
