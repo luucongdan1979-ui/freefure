@@ -178,9 +178,9 @@ body {
     gap: 4px;
 }
 
-.car-option:hover,
-.driver-option:hover,
-.hat-option:hover {
+.car-option:hover:not(:disabled),
+.driver-option:hover:not(:disabled),
+.hat-option:hover:not(:disabled) {
     border-color: #64748b;
     transform: translateY(-1px);
 }
@@ -191,6 +191,13 @@ body {
     background: linear-gradient(145deg, #1d1518, #2a181c);
     border-color: #ff331f;
     box-shadow: 0 0 16px rgba(255, 51, 31, 0.28);
+}
+
+.hat-option:disabled,
+.hat-option.disabled-hat {
+    opacity: 0.45;
+    cursor: not-allowed;
+    border-style: dashed;
 }
 
 .car-tag {
