@@ -9,34 +9,38 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 </head>
 <body>
-    <!-- Màn hình chính phong cách Garage thể thao -->
+    <!-- Màn hình chính gọn gàng: khởi đầu chỉ hiển thị 2 mục XE và NGƯỜI -->
     <div id="menu-screen" class="screen">
         <div class="board">
-            <div class="top-bar-ribbon">
-                <span class="badge">GRAND PRIX STADIUM EDITION</span>
-                <span class="sub-badge">3 LAPS • 10 DRIVERS • REAL COCKPIT</span>
+            <div class="header-block">
+                <span class="badge">WORLD CIRCUIT GRAND PRIX</span>
+                <h1>GRAND PRIX 3D RACING</h1>
+                <p class="subtitle">3 Vòng đua • 10 Tay đua có người lái • Khán đài cổ vũ trực tiếp</p>
             </div>
-            <h1>GRAND PRIX 3D RACING</h1>
-            <p class="subtitle">Khán đài đông khán giả • Xe Bot có người lái • Ngồi buồng lái điều khiển trực tiếp</p>
 
-            <!-- 2 tab mục chính -->
+            <!-- 2 nút chính ban đầu -->
             <div class="main-tabs">
-                <button type="button" class="main-tab active" data-tab="car">
+                <button type="button" class="main-tab" data-tab="car">
                     <span class="tab-icon">🏎️</span>
-                    <span>GARAGE XE</span>
+                    <span>XE</span>
                 </button>
                 <button type="button" class="main-tab" data-tab="driver">
                     <span class="tab-icon">🪖</span>
-                    <span>TAY ĐUA & MŨ</span>
+                    <span>NGƯỜI</span>
                 </button>
             </div>
 
+            <!-- Banner xác nhận gọn 1 lần sau khi chọn -->
+            <div id="selection-confirmation" class="selection-banner hidden">
+                Đã chọn: <strong id="confirmed-summary">BUGATTI DIVO • MAX VERSTAPPEN (ĐỘI MŨ REDBULL)</strong>
+            </div>
+
             <div class="garage-layout">
-                <!-- Cột trái: Tùy chọn theo mục đang mở -->
-                <div class="option-column">
-                    <!-- Mục XE -->
-                    <div id="panel-car" class="tab-panel active">
-                        <div class="panel-heading">CHỌN SIÊU XE / XE F1</div>
+                <!-- Ngăn tùy chọn: chỉ hiện khi bấm XE hoặc NGƯỜI -->
+                <div id="option-column" class="option-column hidden">
+                    <!-- Danh sách XE -->
+                    <div id="panel-car" class="tab-panel hidden">
+                        <div class="panel-heading">CHỌN XE ĐUA</div>
                         <div class="car-picker">
                             <button type="button" class="car-option active" data-car="bugatti-divo">
                                 <span class="car-tag bugatti-orig">HYPERCAR</span>
@@ -61,10 +65,10 @@
                         </div>
                     </div>
 
-                    <!-- Mục NGƯỜI: Max chỉ dùng Mũ RedBull (có thể đội hoặc tháo mũ) -->
-                    <div id="panel-driver" class="tab-panel">
+                    <!-- Danh sách NGƯỜI: Max Verstappen + Đội/Tháo mũ RedBull -->
+                    <div id="panel-driver" class="tab-panel hidden">
                         <div class="sub-section">
-                            <div class="panel-heading">1. NGƯỜI CHƠI</div>
+                            <div class="panel-heading">TAY ĐUA</div>
                             <div class="sub-list">
                                 <button type="button" class="driver-option active" data-driver="max-verstappen">
                                     <span class="car-title">MAX VERSTAPPEN</span>
@@ -74,41 +78,38 @@
                         </div>
 
                         <div class="sub-section">
-                            <div class="panel-heading">2. MŨ REDBULL (ĐỘI HOẶC THÁO MŨ)</div>
-                            <div class="sub-list">
-                                <button type="button" class="hat-option" data-hat="none">
-                                    <span class="car-title">THÁO MŨ REDBULL</span>
-                                    <span class="car-spec">Max không đội mũ (ditmemay.glb)</span>
-                                </button>
+                            <div class="panel-heading">MŨ REDBULL</div>
+                            <div class="sub-list hat-grid">
                                 <button type="button" class="hat-option active" data-hat="redbull-hat">
                                     <span class="car-title">ĐỘI MŨ REDBULL</span>
-                                    <span class="car-spec">Max đội mũ RedBull (vuiqs.glb)</span>
+                                    <span class="car-spec">vuiqs.glb</span>
+                                </button>
+                                <button type="button" class="hat-option" data-hat="none">
+                                    <span class="car-title">THÁO MŨ REDBULL</span>
+                                    <span class="car-spec">ditmemay.glb</span>
                                 </button>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Cột phải: Khung xem trước 3D xoay 360 độ -->
+                <!-- Khung 3D hiển thị cả XE và NGƯỜI đã chọn -->
                 <div class="preview-column">
                     <div class="preview-header">
-                        <span id="preview-title">BUGATTI DIVO</span>
-                        <span class="preview-hint">Kéo chuột / chạm để xoay 360°</span>
+                        <span id="preview-title">XE & NGƯỜI ĐÃ CHỌN</span>
+                        <span class="preview-hint">Kéo để xoay 360°</span>
                     </div>
                     <div id="preview-canvas-container"></div>
-                    <div id="preview-summary" class="preview-summary">
-                        Xe: BUGATTI DIVO | Người chơi: MAX VERSTAPPEN | Mũ: ĐỘI MŨ REDBULL (vuiqs.glb)
-                    </div>
                 </div>
             </div>
 
             <div class="controls-info">
-                <div class="ctrl-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> hoặc <kbd>⬆️⬇️⬅️➡️</kbd> <span>Tăng ga, phanh lùi & đánh lái</span></div>
-                <div class="ctrl-row"><kbd>SPACE</kbd> <span>Kích hoạt Nitro Boost khi thanh năng lượng đạt 100%</span></div>
-                <div class="ctrl-row"><kbd>C</kbd> <span>Đổi góc nhìn Camera (Đuổi sát xe / Toàn cảnh / Buồng lái)</span></div>
+                <div class="ctrl-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> hoặc <kbd>⬆️⬇️⬅️➡️</kbd> <span>Ga, phanh & lái</span></div>
+                <div class="ctrl-row"><kbd>SPACE</kbd> <span>Nitro Boost (100%)</span></div>
+                <div class="ctrl-row"><kbd>C</kbd> <span>Đổi góc Camera</span></div>
             </div>
 
-            <button id="start-btn" type="button">🏁 VÀO ĐƯỜNG ĐUA</button>
+            <button id="start-btn" type="button">🏁 BẮT ĐẦU ĐUA</button>
         </div>
     </div>
 
@@ -171,7 +172,7 @@
 
     <!-- Bảng tổng kết -->
     <div id="result-screen" class="screen hidden">
-        <div class="board">
+        <div class="board compact-result">
             <div id="result-badge" class="badge">RACE FINISHED</div>
             <h1 id="result-title">🏁 KẾT QUẢ CHẶNG ĐUA</h1>
             <p id="result-rank" class="result-main">Vị trí chung cuộc: #1 / 10</p>
