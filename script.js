@@ -11,7 +11,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.22;
 renderer.outputEncoding = THREE.sRGBEncoding;
 container.appendChild(renderer.domElement);
 
@@ -22,18 +22,18 @@ function setupSkyAndEnvironment() {
     const ctx = skyCanvas.getContext('2d');
 
     const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0.00, '#143d73');
-    grad.addColorStop(0.36, '#5c9ad4');
-    grad.addColorStop(0.49, '#dce9f5');
+    grad.addColorStop(0.00, '#103668');
+    grad.addColorStop(0.36, '#5697d4');
+    grad.addColorStop(0.49, '#e0eef9');
     grad.addColorStop(0.51, '#586552');
-    grad.addColorStop(1.00, '#243d1a');
+    grad.addColorStop(1.00, '#233b19');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 256);
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-    for (let i = 0; i < 22; i++) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+    for (let i = 0; i < 24; i++) {
         ctx.beginPath();
-        ctx.ellipse((i * 59) % 512, 38 + (i % 6) * 12, 42, 7, 0, 0, Math.PI * 2);
+        ctx.ellipse((i * 53) % 512, 34 + (i % 6) * 12, 44, 7, 0, 0, Math.PI * 2);
         ctx.fill();
     }
 
@@ -41,14 +41,14 @@ function setupSkyAndEnvironment() {
     envTex.mapping = THREE.EquirectangularReflectionMapping;
     scene.environment = envTex;
     scene.background = envTex;
-    scene.fog = new THREE.FogExp2(0x9ec2e6, 0.0011);
+    scene.fog = new THREE.FogExp2(0x9ec2e6, 0.00105);
 }
 setupSkyAndEnvironment();
 
-const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x365314, 0.88);
+const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x365314, 0.9);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.6);
+const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.65);
 sunLight.position.set(190, 270, 145);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.width = 2048;
@@ -169,7 +169,7 @@ class SoundFX {
 const soundFX = new SoundFX();
 
 // ============================================================================
-// 3. VÂN MẶT ĐƯỜNG NHỰA CHI TIẾT, VỆT LỐP & CỎ TỰ NHIÊN
+// 3. VÂN MẶT ĐƯỜNG NHỰA TINH XẢO, VỆT LỐP & CỎ TỰ NHIÊN
 // ============================================================================
 function createAsphaltTexture() {
     const c = document.createElement('canvas');
@@ -177,26 +177,28 @@ function createAsphaltTexture() {
     c.height = 512;
     const g = c.getContext('2d');
 
-    g.fillStyle = '#252930';
+    g.fillStyle = '#232831';
     g.fillRect(0, 0, 512, 512);
 
-    for (let i = 0; i < 22000; i++) {
+    for (let i = 0; i < 26000; i++) {
         const x = Math.random() * 512;
         const y = Math.random() * 512;
-        const v = 30 + Math.floor(Math.random() * 34);
-        g.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+        const v = 28 + Math.floor(Math.random() * 36);
+        g.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
         g.fillRect(x, y, 2, 2);
     }
 
-    g.fillStyle = 'rgba(12, 14, 18, 0.42)';
-    g.fillRect(92, 0, 26, 512);
-    g.fillRect(148, 0, 26, 512);
-    g.fillRect(338, 0, 26, 512);
-    g.fillRect(394, 0, 26, 512);
+    // Vệt cao su bám lốp dọc các làn đua
+    g.fillStyle = 'rgba(10, 12, 16, 0.46)';
+    g.fillRect(88, 0, 28, 512);
+    g.fillRect(146, 0, 28, 512);
+    g.fillRect(338, 0, 28, 512);
+    g.fillRect(396, 0, 28, 512);
 
-    g.fillStyle = 'rgba(248, 250, 252, 0.35)';
+    // Vạch phân làn mảnh tinh tế
+    g.fillStyle = 'rgba(248, 250, 252, 0.42)';
     for (let y = 0; y < 512; y += 64) {
-        g.fillRect(253, y, 6, 30);
+        g.fillRect(254, y + 6, 4, 28);
     }
 
     const tex = new THREE.CanvasTexture(c);
@@ -211,11 +213,11 @@ function createGrassTexture() {
     c.width = 512;
     c.height = 512;
     const g = c.getContext('2d');
-    g.fillStyle = '#335e22';
+    g.fillStyle = '#2f5c20';
     g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 16000; i++) {
-        const shade = 38 + Math.floor(Math.random() * 48);
-        g.fillStyle = `rgb(${Math.floor(shade * 0.62)}, ${shade + 44}, ${Math.floor(shade * 0.42)})`;
+    for (let i = 0; i < 18000; i++) {
+        const shade = 36 + Math.floor(Math.random() * 50);
+        g.fillStyle = `rgb(${Math.floor(shade * 0.6)}, ${shade + 45}, ${Math.floor(shade * 0.4)})`;
         g.fillRect(Math.random() * 512, Math.random() * 512, 2, 4);
     }
     const tex = new THREE.CanvasTexture(c);
@@ -344,7 +346,7 @@ function updateParticles() {
 }
 
 // ============================================================================
-// 5. ĐƯỜNG ĐUA CHÂN THỰC & KHÁN ĐÀI CÓ KHÁN GIẢ NGỒI CỔ VŨ
+// 5. ĐƯỜNG ĐUA TINH XẢO & KHÁN ĐÀI CÓ KHÁN GIẢ NGỒI CỔ VŨ
 // ============================================================================
 const trackPoints = [
     new THREE.Vector3(0, 0, -170),
@@ -398,9 +400,10 @@ function createSpectatorFigure(shirtHex, skinHex, hatHex = null) {
 
 function buildGrandstandWithCrowd(lengthX, rows, cols, faceDirZ) {
     const stand = new THREE.Group();
-    const stepMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78, metalness: 0.2 });
-    const seatMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.65 });
-    const railMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.3 });
+    const stepMat = new THREE.MeshStandardMaterial({ color: 0x2c384b, roughness: 0.75, metalness: 0.25 });
+    const seatMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.6 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.25 });
+    const trimMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
 
     const shirtPalette = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf97316, 0xa855f7, 0xf8fafc, 0xec4899];
     const skinPalette = [0xfcd3b5, 0xe8b590, 0xc6865c, 0x8d5524];
@@ -419,13 +422,13 @@ function buildGrandstandWithCrowd(lengthX, rows, cols, faceDirZ) {
         tier.receiveShadow = true;
         stand.add(tier);
 
-        const bench = new THREE.Mesh(new THREE.BoxGeometry(lengthX - 1, 0.22, 0.7), seatMat);
+        const bench = new THREE.Mesh(new THREE.BoxGeometry(lengthX - 1, 0.22, 0.72), seatMat);
         bench.position.set(0, yStep + 0.12, zStep);
         stand.add(bench);
 
         for (let c = 0; c < cols; c++) {
             const seed = r * 97 + c * 31 + Math.round(lengthX);
-            if (seed % 7 === 0) continue; // chừa lối đi nhỏ giữa các nhóm khán giả
+            if (seed % 7 === 0) continue;
 
             const shirt = shirtPalette[seed % shirtPalette.length];
             const skin = skinPalette[(seed >> 2) % skinPalette.length];
@@ -444,22 +447,40 @@ function buildGrandstandWithCrowd(lengthX, rows, cols, faceDirZ) {
         }
     }
 
-    // Lan can chắn phía trước khán đài hướng ra đường đua
     const frontRail = new THREE.Mesh(new THREE.BoxGeometry(lengthX, 1.05, 0.22), railMat);
     frontRail.position.set(0, 0.55, faceDirZ * 1.15);
     stand.add(frontRail);
 
-    // Mái che khán đài
+    const railAccent = new THREE.Mesh(new THREE.BoxGeometry(lengthX, 0.18, 0.26), trimMat);
+    railAccent.position.set(0, 0.92, faceDirZ * 1.15);
+    stand.add(railAccent);
+
     const totalDepth = rows * rowDepth;
     const roofHeight = rows * rowHeight + 5.2;
+
+    // Cột chống mái khán đài tinh xảo
+    const pillarGeo = new THREE.CylinderGeometry(0.28, 0.34, roofHeight, 10);
+    [-0.45, -0.15, 0.15, 0.45].forEach(ratio => {
+        const p = new THREE.Mesh(pillarGeo, railMat);
+        p.position.set(lengthX * ratio, roofHeight * 0.5, -faceDirZ * (totalDepth * 0.35));
+        p.castShadow = true;
+        stand.add(p);
+    });
+
     const roof = new THREE.Mesh(
         new THREE.BoxGeometry(lengthX + 4, 0.9, totalDepth + 5),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.5 })
+        new THREE.MeshStandardMaterial({ color: 0x172236, roughness: 0.4, metalness: 0.55 })
     );
     roof.position.set(0, roofHeight, -faceDirZ * (totalDepth * 0.35));
     roof.rotation.x = faceDirZ * 0.14;
     roof.castShadow = true;
     stand.add(roof);
+
+    const roofStripe = new THREE.Mesh(new THREE.BoxGeometry(lengthX + 4.1, 0.24, totalDepth + 5.1), trimMat);
+    roofStripe.position.copy(roof.position);
+    roofStripe.rotation.copy(roof.rotation);
+    roofStripe.position.y -= 0.48;
+    stand.add(roofStripe);
 
     return stand;
 }
@@ -518,13 +539,13 @@ function addTracksideScenery(targetGroup, midX, midZ, angle, side, index, postSt
     propGroup.add(lampHead);
 
     if (index % 48 === 0) {
-        const boardColors = [0xdc2626, 0x1d4ed8, 0x0f766e, 0xd97706];
+        const boardColors = [0xdc2626, 0x0284c7, 0x0f766e, 0xd97706];
         const boardMat = new THREE.MeshStandardMaterial({
             color: boardColors[(index / 48) % boardColors.length],
-            roughness: 0.4,
-            metalness: 0.2
+            roughness: 0.38,
+            metalness: 0.25
         });
-        const adBoard = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.2, 8.5), boardMat);
+        const adBoard = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.2, 8.8), boardMat);
         adBoard.position.set(side * (ROAD_WIDTH / 2 + 3.2), 1.3, 0);
         adBoard.castShadow = true;
         propGroup.add(adBoard);
@@ -557,12 +578,10 @@ function addTracksideScenery(targetGroup, midX, midZ, angle, side, index, postSt
 }
 
 function buildDistantHillsAndGrandstands(targetGroup, postSteelMat) {
-    // Khán đài chính phía Bắc có khán giả ngồi xem hướng về đường đua (+Z)
     const northStand = buildGrandstandWithCrowd(240, 5, 42, 1);
     northStand.position.set(0, 0, -216);
     targetGroup.add(northStand);
 
-    // Khán đài phía Nam có khán giả ngồi xem hướng về đường đua (-Z)
     const southStand = buildGrandstandWithCrowd(210, 4, 36, -1);
     southStand.position.set(0, 0, 214);
     targetGroup.add(southStand);
@@ -630,8 +649,8 @@ function buildCircuit() {
     sampledTrackPoints = trackCurve.getSpacedPoints(420);
     const asphaltMat = new THREE.MeshStandardMaterial({
         map: createAsphaltTexture(),
-        roughness: 0.76,
-        metalness: 0.14
+        roughness: 0.74,
+        metalness: 0.16
     });
     const whiteLineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
     const railSteelMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.24 });
@@ -764,7 +783,6 @@ const glbTemplates = {
     'max-redbull': null
 };
 
-// Vị trí ngồi gọn vào buồng lái của từng loại xe để nhân vật lái xe thực tế
 const SEAT_CONFIG = {
     'bugatti-divo': { x: 0, y: 0.62, z: -0.25, size: 1.08, tiltX: -0.14 },
     'ferrari-f1': { x: 0, y: 0.46, z: -0.20, size: 0.96, tiltX: -0.22 },
@@ -1037,13 +1055,14 @@ function createCarContainer(carType, options = {}) {
 }
 
 // ============================================================================
-// 6B. XEM TRƯỚC 3D XOAY 360 ĐỘ TRÊN MÀN HÌNH CHÍNH (PHÓNG TO RÕ NÉT)
+// 6B. XEM TRƯỚC 3D XOAY 360 ĐỘ: HIỂN THỊ CẢ XE VÀ NGƯỜI ĐÃ CHỌN
 // ============================================================================
 const previewContainer = document.getElementById('preview-canvas-container');
 const previewTitle = document.getElementById('preview-title');
-const previewSummary = document.getElementById('preview-summary');
+const selectionConfirmation = document.getElementById('selection-confirmation');
+const confirmedSummary = document.getElementById('confirmed-summary');
 
-let activeMainTab = 'car';
+let activeMainTab = null;
 let selectedCarType = 'bugatti-divo';
 let selectedDriverType = 'max-verstappen';
 let selectedHatType = 'redbull-hat';
@@ -1054,12 +1073,9 @@ const carLabels = {
     'ferrari-f1-2': 'FERRARI FORMULA 1 #2',
     'redbull-f1': 'FORMULA 1 REDBULL'
 };
-const driverLabels = {
-    'max-verstappen': 'MAX VERSTAPPEN'
-};
-const hatLabels = {
-    'none': 'THÁO MŨ (ditmemay.glb)',
-    'redbull-hat': 'ĐỘI MŨ REDBULL (vuiqs.glb)'
+const hatShortLabels = {
+    'none': 'THÁO MŨ',
+    'redbull-hat': 'ĐỘI MŨ REDBULL'
 };
 
 let previewScene = null;
@@ -1069,19 +1085,25 @@ let previewSubject = null;
 let isDraggingPreview = false;
 let prevPointerX = 0;
 let prevPointerY = 0;
-let previewRotY = 0.45;
+let previewRotY = 0.55;
 let previewRotX = 0.08;
+
+function updateConfirmationOnce() {
+    if (!selectionConfirmation || !confirmedSummary) return;
+    confirmedSummary.textContent = `${carLabels[selectedCarType]} • MAX VERSTAPPEN (${hatShortLabels[selectedHatType]})`;
+    selectionConfirmation.classList.remove('hidden');
+}
 
 function initPreview3D() {
     if (!previewContainer) return;
     previewScene = new THREE.Scene();
-    previewScene.background = new THREE.Color(0x0b1324);
+    previewScene.background = new THREE.Color(0x091020);
     previewScene.environment = scene.environment;
 
-    const w = Math.max(260, previewContainer.clientWidth || 440);
-    const h = Math.max(220, previewContainer.clientHeight || 270);
+    const w = Math.max(260, previewContainer.clientWidth || 420);
+    const h = Math.max(200, previewContainer.clientHeight || 255);
     previewCamera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
-    previewCamera.position.set(0, 1.9, 6.8);
+    previewCamera.position.set(0, 2.2, 8.2);
     previewCamera.lookAt(0, 0.9, 0);
 
     previewRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -1091,14 +1113,14 @@ function initPreview3D() {
     previewContainer.innerHTML = '';
     previewContainer.appendChild(previewRenderer.domElement);
 
-    const pLight1 = new THREE.DirectionalLight(0xffffff, 1.45);
+    const pLight1 = new THREE.DirectionalLight(0xffffff, 1.5);
     pLight1.position.set(5, 8, 6);
     previewScene.add(pLight1);
 
-    const pLight2 = new THREE.AmbientLight(0x93c5fd, 0.75);
+    const pLight2 = new THREE.AmbientLight(0x93c5fd, 0.8);
     previewScene.add(pLight2);
 
-    const grid = new THREE.GridHelper(10, 10, 0x38bdf8, 0x1e293b);
+    const grid = new THREE.GridHelper(12, 12, 0x38bdf8, 0x1e293b);
     grid.position.y = -0.02;
     previewScene.add(grid);
 
@@ -1127,8 +1149,8 @@ function initPreview3D() {
 
     window.addEventListener('resize', () => {
         if (!previewRenderer || !previewCamera || !previewContainer) return;
-        const nw = Math.max(260, previewContainer.clientWidth || 440);
-        const nh = Math.max(220, previewContainer.clientHeight || 270);
+        const nw = Math.max(260, previewContainer.clientWidth || 420);
+        const nh = Math.max(200, previewContainer.clientHeight || 255);
         previewCamera.aspect = nw / nh;
         previewCamera.updateProjectionMatrix();
         previewRenderer.setSize(nw, nh);
@@ -1142,32 +1164,32 @@ function refreshPreview3D() {
     if (!previewSubject) return;
     previewSubject.clear();
 
-    if (previewSummary) {
-        previewSummary.textContent = `Xe: ${carLabels[selectedCarType]} | Người chơi: ${driverLabels[selectedDriverType]} | Mũ: ${hatLabels[selectedHatType]}`;
+    if (previewTitle) {
+        previewTitle.textContent = `${carLabels[selectedCarType]} + MAX VERSTAPPEN (${hatShortLabels[selectedHatType]})`;
     }
 
-    if (activeMainTab === 'car') {
-        if (previewTitle) previewTitle.textContent = carLabels[selectedCarType];
-        previewCamera.position.set(0, 1.95, 7.1);
-        previewCamera.lookAt(0, 0.85, 0);
+    previewCamera.position.set(0, 2.25, 8.4);
+    previewCamera.lookAt(0, 0.9, 0);
 
-        const slot = new THREE.Group();
-        slot.add(createFallbackBody(selectedCarType));
-        previewSubject.add(slot);
-
-        if (glbTemplates[selectedCarType]) {
-            slot.clear();
-            slot.add(normalizeGLBModel(glbTemplates[selectedCarType], 6.8));
-        }
+    // 1. Cụm xe đã chọn bên trái
+    const carGroup = new THREE.Group();
+    carGroup.position.set(-1.65, 0, 0);
+    const carSlot = new THREE.Group();
+    carSlot.add(createFallbackBody(selectedCarType));
+    if (glbTemplates[selectedCarType]) {
+        carSlot.clear();
+        carSlot.add(normalizeGLBModel(glbTemplates[selectedCarType], 5.6));
     } else {
-        if (previewTitle) {
-            previewTitle.textContent = `${driverLabels[selectedDriverType]} • ${hatLabels[selectedHatType]}`;
-        }
-        previewCamera.position.set(0, 1.35, 2.55);
-        previewCamera.lookAt(0, 1.05, 0);
-
-        previewSubject.add(buildMaxCharacterModel(selectedHatType, 2.35));
+        carSlot.scale.setScalar(0.85);
     }
+    carGroup.add(carSlot);
+    previewSubject.add(carGroup);
+
+    // 2. Cụm nhân vật Max Verstappen đã chọn (đội hoặc tháo mũ RedBull) bên phải
+    const driverGroup = new THREE.Group();
+    driverGroup.position.set(2.25, 0, 0.4);
+    driverGroup.add(buildMaxCharacterModel(selectedHatType, 2.45));
+    previewSubject.add(driverGroup);
 }
 
 function animatePreview3D() {
@@ -1197,6 +1219,8 @@ const speedGauge = document.getElementById('speed-gauge');
 const resultScreen = document.getElementById('result-screen');
 const startBtn = document.getElementById('start-btn');
 
+const garageLayout = document.querySelector('.garage-layout');
+const optionColumn = document.getElementById('option-column');
 const mainTabs = document.querySelectorAll('.main-tab');
 const panelCar = document.getElementById('panel-car');
 const panelDriver = document.getElementById('panel-driver');
@@ -1228,15 +1252,20 @@ let cameraShake = 0;
 const TOTAL_LAPS = 3;
 const keys = {};
 
+function openCategoryTab(tabName) {
+    activeMainTab = tabName;
+    mainTabs.forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+
+    if (optionColumn) optionColumn.classList.remove('hidden');
+    if (garageLayout) garageLayout.classList.add('has-panel');
+
+    if (panelCar) panelCar.classList.toggle('hidden', tabName !== 'car');
+    if (panelDriver) panelDriver.classList.toggle('hidden', tabName !== 'driver');
+}
+
 mainTabs.forEach(tabBtn => {
     tabBtn.addEventListener('click', () => {
-        mainTabs.forEach(b => b.classList.remove('active'));
-        tabBtn.classList.add('active');
-        activeMainTab = tabBtn.dataset.tab;
-
-        if (panelCar) panelCar.classList.toggle('active', activeMainTab === 'car');
-        if (panelDriver) panelDriver.classList.toggle('active', activeMainTab === 'driver');
-        refreshPreview3D();
+        openCategoryTab(tabBtn.dataset.tab);
     });
 });
 
@@ -1245,6 +1274,7 @@ carOptions.forEach(btn => {
         carOptions.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         selectedCarType = btn.dataset.car;
+        updateConfirmationOnce();
         refreshPreview3D();
     });
 });
@@ -1254,6 +1284,7 @@ driverOptions.forEach(btn => {
         driverOptions.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         selectedDriverType = 'max-verstappen';
+        updateConfirmationOnce();
         refreshPreview3D();
     });
 });
@@ -1262,7 +1293,8 @@ hatOptions.forEach(btn => {
     btn.addEventListener('click', () => {
         hatOptions.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        selectedHatType = btn.dataset.hat === 'redbull-hat' ? 'redbull-hat' : 'none';
+        selectedHatType = btn.dataset.hat === 'none' ? 'none' : 'redbull-hat';
+        updateConfirmationOnce();
         refreshPreview3D();
     });
 });
