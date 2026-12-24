@@ -1,11 +1,11 @@
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
-// === TẢI FILE ẢNH TỪ THƯ MỤC assets/ ===
+// === TẢI FILE ẢNH Ở THƯ MỤC GỐC REPO ===
 const assets = {
-  bg: loadImg('./assets/bg_konoha.png'),
-  narutoSprite: loadImg('./assets/naruto_sprites.png'),
-  narutoCutscene: loadImg('./assets/naruto_cutscene.png')
+  bg: loadImg('./bg_konoha.png'),
+  narutoSprite: loadImg('./naruto_sprites.png'),
+  narutoCutscene: loadImg('./naruto_cutscene.png')
 };
 
 function loadImg(src) {
