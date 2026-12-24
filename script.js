@@ -14,7 +14,7 @@ function loadImg(src) {
   return img;
 }
 
-// Tách nền trắng bám viền ngoài của naruto_sprites.png (giữ nguyên ánh sáng/mắt/áo bên trong)
+// Tách nền trắng bám viền ngoài của naruto_sprites.png bằng flood-fill
 let cleanNarutoSprite = null;
 assets.narutoSprite.addEventListener('load', () => {
   try {
