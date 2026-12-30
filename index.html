@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>SigMa Hưng - 3D Escape Maze (6 Phòng)</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -10,6 +10,19 @@
 </head>
 <body>
   <div id="game-container"></div>
+
+  <!-- Nhắc xoay ngang điện thoại khi đang ở màn hình dọc -->
+  <div id="rotate-hint" class="rotate-hint hidden">
+    <div class="rotate-box">
+      <div class="rotate-icon">↻</div>
+      <h2>Xoay ngang điện thoại để chơi</h2>
+      <p>Chế độ ngang giúp joystick trái, vuốt điều hướng và 3 nút tròn bên phải dễ bấm hơn.</p>
+      <div class="rotate-actions">
+        <button id="btn-try-landscape" class="primary-btn" type="button">Xoay ngang</button>
+        <button id="btn-dismiss-rotate" class="secondary-btn" type="button">Vẫn chơi</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Cảnh báo tuyệt chiêu Phun Sữa (1s) -->
   <div id="milk-alert" class="milk-alert hidden">
