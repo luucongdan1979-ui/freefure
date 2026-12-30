@@ -1,5 +1,5 @@
 // =====================================================================
-// SIGMA HƯNG - 1 MÀN MÊ CUNG 6 PHÒNG (SAFE GLB + FALLBACK NỘI THẤT CHI TIẾT)
+// SIGMA HƯNG - 1 MÀN MÊ CUNG 6 PHÒNG (SAFE GLB + FALLBACK + MOBILE SWIPE)
 // =====================================================================
 
 const CELL = 4.8;
@@ -8,9 +8,7 @@ const MODEL_DIR = "models/";
 
 // Đổi thành true khi đã upload đủ file .glb lên repo/models/
 const USE_GLB_MODELS = false;
-const AVAILABLE_GLB = new Set([
-  // Ví dụ: "key.glb", "cua.glb", "banletan.glb"
-]);
+const AVAILABLE_GLB = new Set([]);
 
 const ROOMS = [
   { id: 1, name: "Sảnh Chính",   theme: "lobby",     gr: 0, gc: 0, locked: false, hasKey: true,  isExit: false },
@@ -77,9 +75,6 @@ function fitAndPlace(obj, x, z, targetW, targetD, rotY = 0) {
   obj.rotation.y = rotY;
 }
 
-// =====================================================================
-// Fallback nội thất 3D chi tiết (dùng khi chưa có file .glb tương ứng)
-// =====================================================================
 function makeFallbackProp(type) {
   const g = new THREE.Group();
   const wood = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.72 });
@@ -118,10 +113,7 @@ function makeFallbackProp(type) {
     leaf.position.y = 1.15;
     g.add(leaf);
   } else if (type === "thungrac") {
-    const bin = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.36, 0.28, 0.78, 12),
-      metal
-    );
+    const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.78, 12), metal);
     bin.position.y = 0.39;
     g.add(bin);
   } else if (type === "banco") {
@@ -149,10 +141,7 @@ function makeFallbackProp(type) {
     addPart(0.28, 0.54, 0.52, metal, 0.75, 1.42, -0.25);
     addPart(0.68, 0.1, 0.62, darkWood, 0, 0.6, 0.65);
   } else if (type === "dongho") {
-    const clk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.42, 0.42, 0.14, 18),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc })
-    );
+    const clk = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 18), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
     clk.rotation.x = Math.PI / 2;
     clk.position.y = 2.6;
     g.add(clk);
@@ -199,10 +188,7 @@ function makeFallbackProp(type) {
   } else if (type === "bien") {
     addPart(2.1, 0.65, 0.22, new THREE.MeshBasicMaterial({ color: 0x22c55e }), 0, 2.9, 0);
   } else if (type === "canhbao") {
-    const b = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.25, 0.25, 1.2, 12),
-      new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309 })
-    );
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.2, 12), new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309 }));
     b.position.y = 0.6;
     g.add(b);
   } else if (type === "hangrao") {
@@ -379,7 +365,7 @@ function applyDoorVisualState(d) {
 }
 
 // =====================================================================
-// Scene & Loop
+// Scene, Mobile Controls & Loop
 // =====================================================================
 let scene, camera, renderer, monsterMesh, milkWaveMesh;
 let gameRunning = false;
@@ -389,7 +375,7 @@ const texLoader = new THREE.TextureLoader();
 const hienTex = texLoader.load("hien.png");
 
 const player = {
-  x: 0, y: 1.65, z: 0, vy: 0, yaw: 0,
+  x: 0, y: 1.65, z: 0, vy: 0, yaw: 0, pitch: 0,
   hp: 100, keysCount: 0, grounded: true,
   baseSpeed: 5.5, sprintSpeed: 8.9,
 };
@@ -405,6 +391,136 @@ const monster = {
 const input = {};
 let isDragging = false;
 let prevX = 0;
+
+const touchState = {
+  moveX: 0,
+  moveY: 0,
+  sprintToggle: false,
+  openPulse: 0,
+  joyId: null,
+  lookId: null,
+  lastLookX: 0,
+  lastLookY: 0,
+};
+
+function resetMobileInputs() {
+  touchState.moveX = 0;
+  touchState.moveY = 0;
+  touchState.joyId = null;
+  touchState.lookId = null;
+  touchState.openPulse = 0;
+  input["Space"] = false;
+  input["KeyF"] = false;
+  const knob = document.getElementById("joy-knob");
+  if (knob) knob.style.transform = "translate(-50%, -50%)";
+}
+
+function initMobileControls() {
+  const joyZone = document.getElementById("joy-zone");
+  const joyKnob = document.getElementById("joy-knob");
+  const btnSprint = document.getElementById("btn-sprint");
+  const btnJump = document.getElementById("btn-jump");
+  const btnOpen = document.getElementById("btn-open");
+  if (!joyZone) return;
+
+  const maxR = 36;
+  const isUiControl = (target) =>
+    Boolean(target && target.closest("#joy-zone, .mobile-actions, .hud-top, .toast"));
+
+  const updateJoystick = (touch) => {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = touch.clientX - cx;
+    let dy = touch.clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    touchState.moveX = dx / maxR;
+    touchState.moveY = dy / maxR;
+  };
+
+  joyZone.addEventListener("touchstart", (e) => {
+    if (!gameRunning) return;
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    touchState.joyId = t.identifier;
+    updateJoystick(t);
+  }, { passive: false });
+
+  joyZone.addEventListener("touchmove", (e) => {
+    if (!gameRunning || touchState.joyId === null) return;
+    e.preventDefault();
+    const t = Array.from(e.changedTouches).find((x) => x.identifier === touchState.joyId);
+    if (t) updateJoystick(t);
+  }, { passive: false });
+
+  const endJoy = (e) => {
+    const ended = Array.from(e.changedTouches).some((x) => x.identifier === touchState.joyId);
+    if (!ended) return;
+    touchState.joyId = null;
+    touchState.moveX = 0;
+    touchState.moveY = 0;
+    joyKnob.style.transform = "translate(-50%, -50%)";
+  };
+  joyZone.addEventListener("touchend", endJoy);
+  joyZone.addEventListener("touchcancel", endJoy);
+
+  // Vuốt bằng tay ở bất kỳ vùng trống nào để điều hướng góc nhìn
+  window.addEventListener("touchstart", (e) => {
+    if (!gameRunning || touchState.lookId !== null) return;
+    for (const t of Array.from(e.changedTouches)) {
+      if (t.identifier === touchState.joyId) continue;
+      if (isUiControl(t.target)) continue;
+      touchState.lookId = t.identifier;
+      touchState.lastLookX = t.clientX;
+      touchState.lastLookY = t.clientY;
+      break;
+    }
+  }, { passive: true });
+
+  window.addEventListener("touchmove", (e) => {
+    if (!gameRunning || touchState.lookId === null) return;
+    const t = Array.from(e.changedTouches).find((x) => x.identifier === touchState.lookId);
+    if (!t) return;
+    const dx = t.clientX - touchState.lastLookX;
+    const dy = t.clientY - touchState.lastLookY;
+    touchState.lastLookX = t.clientX;
+    touchState.lastLookY = t.clientY;
+
+    player.yaw -= dx * 0.008;
+    player.pitch = Math.max(-1.05, Math.min(1.05, player.pitch - dy * 0.006));
+  }, { passive: true });
+
+  const endLook = (e) => {
+    const ended = Array.from(e.changedTouches).some((x) => x.identifier === touchState.lookId);
+    if (ended) touchState.lookId = null;
+  };
+  window.addEventListener("touchend", endLook);
+  window.addEventListener("touchcancel", endLook);
+
+  btnSprint?.addEventListener("click", () => {
+    touchState.sprintToggle = !touchState.sprintToggle;
+    btnSprint.classList.toggle("active", touchState.sprintToggle);
+  });
+
+  btnJump?.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    input["Space"] = true;
+  }, { passive: false });
+  btnJump?.addEventListener("touchend", () => { input["Space"] = false; });
+  btnJump?.addEventListener("touchcancel", () => { input["Space"] = false; });
+
+  btnOpen?.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    touchState.openPulse = 0.35;
+    input["KeyF"] = true;
+  }, { passive: false });
+  btnOpen?.addEventListener("touchend", () => { input["KeyF"] = false; });
+}
 
 const menuScreen = document.getElementById("menu-screen");
 const endScreen = document.getElementById("end-screen");
@@ -436,6 +552,7 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
 
 function initMonsterPreview() {
   const wrap = document.getElementById("monster-3d-preview");
+  if (!wrap) return;
   const pScene = new THREE.Scene();
   const pCam = new THREE.PerspectiveCamera(45, wrap.clientWidth / Math.max(1, wrap.clientHeight), 0.1, 50);
   pCam.position.set(0, 0.2, 4.4);
@@ -465,7 +582,7 @@ function initGameScene() {
   scene.background = new THREE.Color(0x0b101b);
   scene.fog = new THREE.FogExp2(0x0b101b, 0.026);
 
-  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 220);
+  camera = new THREE.PerspectiveCamera(75, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 220);
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
   const container = document.getElementById("game-container");
@@ -576,7 +693,7 @@ function initGameScene() {
   scene.add(milkWaveMesh);
 
   const sp = gridToWorld(4, 2);
-  player.x = sp.x; player.z = sp.z; player.y = 1.65; player.vy = 0;
+  player.x = sp.x; player.z = sp.z; player.y = 1.65; player.vy = 0; player.pitch = 0;
   player.hp = 100; player.keysCount = 0;
 
   const mp = gridToWorld(6, 6);
@@ -639,6 +756,7 @@ function updateHud() {
 
 function endGame(won, msg) {
   gameRunning = false;
+  resetMobileInputs();
   hud.classList.add("hidden");
   endScreen.classList.remove("hidden");
   document.getElementById("end-title").textContent = won ? "Thoát thành công!" : "Bị hạ gục!";
@@ -648,11 +766,18 @@ function endGame(won, msg) {
 function update(dt) {
   if (!gameRunning) return;
 
+  if (touchState.openPulse > 0) {
+    touchState.openPulse = Math.max(0, touchState.openPulse - dt);
+  }
+
   if (input["KeyQ"]) player.yaw += 2.2 * dt;
   if (input["KeyE"]) player.yaw -= 2.2 * dt;
 
-  const speed = input["ShiftLeft"] || input["ShiftRight"] ? player.sprintSpeed : player.baseSpeed;
-  let f = 0, s = 0;
+  const isSprinting = input["ShiftLeft"] || input["ShiftRight"] || touchState.sprintToggle;
+  const speed = isSprinting ? player.sprintSpeed : player.baseSpeed;
+
+  let f = -touchState.moveY;
+  let s = touchState.moveX;
   if (input["KeyW"] || input["ArrowUp"]) f += 1;
   if (input["KeyS"] || input["ArrowDown"]) f -= 1;
   if (input["KeyD"] || input["ArrowRight"]) s += 1;
@@ -685,6 +810,7 @@ function update(dt) {
   camera.position.set(player.x, player.y, player.z);
   camera.rotation.order = "YXZ";
   camera.rotation.y = player.yaw;
+  camera.rotation.x = player.pitch;
 
   for (const k of keys) {
     if (k.collected) continue;
@@ -699,7 +825,7 @@ function update(dt) {
 
   for (const d of doors) {
     if (d.locked && player.keysCount > 0 && Math.hypot(player.x - d.x, player.z - d.z) < 2.9) {
-      if (input["KeyF"] || Math.hypot(player.x - d.x, player.z - d.z) < 1.95) {
+      if (input["KeyF"] || touchState.openPulse > 0 || Math.hypot(player.x - d.x, player.z - d.z) < 1.95) {
         d.locked = false;
         player.keysCount--;
         applyDoorVisualState(d);
@@ -765,6 +891,7 @@ document.getElementById("btn-play").addEventListener("click", () => {
   menuScreen.classList.add("hidden");
   endScreen.classList.add("hidden");
   hud.classList.remove("hidden");
+  resetMobileInputs();
   initGameScene();
   gameRunning = true;
   lastTime = performance.now();
@@ -785,5 +912,13 @@ window.addEventListener("mousemove", (e) => {
   prevX = e.clientX;
 });
 
+window.addEventListener("resize", () => {
+  if (!renderer || !camera) return;
+  camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
 initMonsterPreview();
 animate();
+initMobileControls();
