@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SigMa Hưng - 3D Escape School Maze</title>
+  <title>SigMa Hưng - 3D Escape Maze (6 Phòng)</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 </head>
 <body>
   <div id="game-container"></div>
@@ -21,7 +22,7 @@
     <div class="hud-top">
       <div class="hud-card">❤️ Máu: <span id="hp-val">100</span></div>
       <div class="hud-card">🔑 Chìa khóa: <span id="keys-val">0</span> / <span id="keys-total">0</span></div>
-      <div class="hud-card">🏫 Phòng: <span id="room-name">Sảnh Chính</span> (<span id="room-index">1</span>/10)</div>
+      <div class="hud-card">🏫 Phòng: <span id="room-name">Sảnh Chính</span> (<span id="room-index">1</span>/6)</div>
       <div class="hud-card" id="milk-status">🌊 Sữa: Yên tĩnh</div>
     </div>
     <div id="toast" class="toast hidden"></div>
@@ -31,11 +32,11 @@
       <span>•</span>
       <span>Shift: Chạy nhanh</span>
       <span>•</span>
-      <span>Space: Nhảy lên bàn/bục</span>
+      <span>Space: Nhảy lên bàn/tủ</span>
       <span>•</span>
       <span>Kéo chuột / Q-E: Xoay</span>
       <span>•</span>
-      <span>F: Nhặt chìa / Mở cửa</span>
+      <span>F: Mở cửa khóa</span>
     </div>
   </div>
 
@@ -43,19 +44,27 @@
   <div id="menu-screen" class="overlay">
     <div class="menu-box">
       <header class="menu-header">
-        <h1>SIGMA HƯNG — MÊ CUNG 10 PHÒNG 3D</h1>
-        <p>1 màn gồm 10 phòng nối thành mê cung có nội thất chi tiết (bàn ghế, máy tính, kệ sách, tủ đồ). Leo lên mặt bàn/bục khi <strong>Phun Sữa</strong> dâng lên.</p>
+        <h1>SIGMA HƯNG — MÊ CUNG 6 PHÒNG 3D</h1>
+        <p>1 màn gồm 6 phòng nối thành mê cung có nội thất <code>models/*.glb</code>. Leo lên bàn/tủ/bục khi <strong>Phun Sữa</strong> dâng lên.</p>
       </header>
 
       <div class="menu-tabs">
-        <button class="tab-btn active" data-tab="levels">1. Chọn điểm xuất phát</button>
+        <button class="tab-btn active" data-tab="levels">1. Chọn màn chơi</button>
         <button class="tab-btn" data-tab="monster">2. Thông tin quái vật</button>
       </div>
 
       <div id="tab-levels" class="tab-content active">
-        <div id="room-grid" class="room-grid"></div>
+        <div class="stage-card selected">
+          <div class="stage-badge">MÀN DUY NHẤT</div>
+          <h2>Màn 1: Mê Cung 6 Phòng</h2>
+          <p>Xuất phát tại <strong>Phòng 1</strong> • Tìm <code>key.glb</code> mở <code>cua.glb</code> • Thoát qua <code>cuathoat.glb</code> ở <strong>Phòng 6</strong>.</p>
+          <ul class="stage-meta">
+            <li>• Cửa đã mở: luôn ở trạng thái mở • Cửa chưa mở: đóng kín, có chìa khóa mới mở</li>
+            <li>• Cơ chế né sữa: Nhảy lên bàn, ghế băng, tủ, bậc kê cao khi sóng sữa dâng</li>
+          </ul>
+        </div>
         <div class="menu-actions">
-          <button id="btn-play" class="primary-btn">Vào mê cung 10 phòng</button>
+          <button id="btn-play" class="primary-btn">Bắt đầu Màn 1</button>
         </div>
       </div>
 
@@ -68,12 +77,12 @@
 
           <div class="monster-details">
             <h2>SigMa Hưng</h2>
-            <p class="desc">Kẻ săn đuổi trong khu trường học 10 phòng. Tốc độ chạy mặc định nhanh hơn người chơi — hãy tận dụng Shift, góc cua và nội thất cao.</p>
+            <p class="desc">Kẻ săn đuổi trong mê cung 6 phòng. Tốc độ chạy mặc định nhanh hơn người chơi — hãy tận dụng Shift, góc cua và vật kê cao.</p>
 
             <ul class="stats">
               <li><strong>Tốc độ:</strong> Nhanh hơn người chơi (cần Shift để bứt tốc)</li>
               <li><strong>Sát thương chạm:</strong> Hạ gục ngay nếu áp sát</li>
-              <li><strong>Điểm yếu:</strong> Đứng trên bàn giáo viên / bục / tủ khi ngập sữa</li>
+              <li><strong>Điểm yếu:</strong> Đứng trên bàn / quầy / tủ / bậc khi ngập sữa</li>
             </ul>
 
             <div class="skill-card">
