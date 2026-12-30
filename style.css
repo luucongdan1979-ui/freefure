@@ -267,7 +267,8 @@ html, body {
   color: #ffffff;
 }
 
-@media (hover: none) and (pointer: coarse), (max-width: 900px) {
+/* Chỉ bật trên thiết bị cảm ứng để máy tính không hiện nhầm */
+@media (hover: none) and (pointer: coarse) {
   .mobile-controls {
     display: block;
   }
@@ -277,8 +278,7 @@ html, body {
   }
 }
 
-/* Khi xoay ngang trên điện thoại, thu gọn cụm nút để chừa vùng vuốt giữa màn hình */
-@media (max-height: 500px) and (orientation: landscape) {
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
   .joy-zone {
     width: 116px;
     height: 116px;
