@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>SigMa Hưng - 3D Escape Maze (6 Phòng)</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -27,6 +27,24 @@
     </div>
     <div id="toast" class="toast hidden"></div>
     <div class="crosshair">+</div>
+
+    <!-- Điều khiển cảm ứng cho điện thoại -->
+    <div id="mobile-controls" class="mobile-controls" aria-hidden="true">
+      <div id="joy-zone" class="joy-zone">
+        <div id="joy-base" class="joy-base">
+          <div id="joy-knob" class="joy-knob"></div>
+        </div>
+      </div>
+
+      <div id="look-zone" class="look-zone"></div>
+
+      <div class="mobile-actions">
+        <button id="btn-sprint" class="m-btn m-sprint" type="button">Chạy</button>
+        <button id="btn-open" class="m-btn m-open" type="button">Mở (F)</button>
+        <button id="btn-jump" class="m-btn m-jump" type="button">Nhảy</button>
+      </div>
+    </div>
+
     <div class="hud-bottom">
       <span>WASD: Di chuyển</span>
       <span>•</span>
