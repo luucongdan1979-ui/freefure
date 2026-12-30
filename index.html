@@ -1,45 +1,136 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>SigMa Hưng — Mê Cung 6 Phòng</title>
-<link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>SigMa Hưng - 3D Escape Maze (6 Phòng)</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 </head>
 <body>
-<canvas id="game"></canvas>
+  <div id="game-container"></div>
 
-<div id="menu" class="screen">
-  <h1>SigMa Hưng<small>Mê Cung 6 Phòng</small></h1>
-  <nav><button class="tab on" data-tab="play">Chơi</button><button class="tab" data-tab="info">Thông tin quái vật</button></nav>
-  <section id="play">
-    <button id="start" class="big">Màn 1</button>
-    <p>Tìm chìa khóa trong từng phòng, mở cửa và chạm cột sáng ở Phòng 6.</p>
-    <p class="pc">WASD đi, Shift chạy, Space nhảy, F mở cửa. Giữ chuột kéo để nhìn.</p>
-  </section>
-  <section id="info" hidden>
-    <div class="stage"><div class="cube"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-    <p>SigMa Hưng đuổi theo bạn qua mọi cửa đã mở. Áp sát là mất 40 HP.</p>
-    <div class="skill">
-      <div class="ring"><img data-img="highup.png" alt="Phun Sữa"></div>
-      <div><h3>Phun Sữa</h3><p>Cảnh báo 1 giây, sau đó sóng sữa tràn sàn 5 giây, trừ 5 HP mỗi giây. Đứng trên bàn, tủ, pallet hoặc thùng phi để tránh.</p></div>
+  <!-- Nhắc xoay ngang điện thoại khi đang ở màn hình dọc -->
+  <div id="rotate-hint" class="rotate-hint hidden">
+    <div class="rotate-box">
+      <div class="rotate-icon">↻</div>
+      <h2>Xoay ngang điện thoại để chơi</h2>
+      <p>Chế độ ngang giúp joystick trái, vuốt điều hướng và 3 nút tròn bên phải dễ bấm hơn.</p>
+      <div class="rotate-actions">
+        <button id="btn-try-landscape" class="primary-btn" type="button">Xoay ngang</button>
+        <button id="btn-dismiss-rotate" class="secondary-btn" type="button">Vẫn chơi</button>
+      </div>
     </div>
-  </section>
-</div>
+  </div>
 
-<div id="hud" hidden>
-  <div id="stats"><div class="bar"><i id="hp"></i></div><span id="hptext"></span><b id="room"></b><span id="keys"></span></div>
-  <div id="msg"></div>
-  <div id="joy" class="touchonly"><i></i></div>
-  <div id="btns" class="touchonly"><button id="bRun">Chạy</button><button id="bOpen">Mở</button><button id="bJump">Nhảy</button></div>
-</div>
+  <!-- Cảnh báo tuyệt chiêu Phun Sữa (1s) -->
+  <div id="milk-alert" class="milk-alert hidden">
+    <img src="highup.png" alt="HighUp Milk" />
+    <span>SIGMA HƯNG DÙNG: PHUN SỮA!</span>
+  </div>
 
-<div id="warn"><img data-img="highup.png" alt=""><b>PHUN SỮA! Leo lên cao!</b></div>
-<div id="hurt"></div>
-<div id="end" class="screen" hidden><h2 id="endtitle"></h2><button id="again" class="big">Chơi lại</button><button id="home">Về menu</button></div>
-<div id="rotate">Xoay ngang điện thoại để chơi<button id="skip">Vẫn chơi dọc</button></div>
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-card">❤️ Máu: <span id="hp-val">100</span></div>
+      <div class="hud-card">🔑 Chìa khóa: <span id="keys-val">0</span> / <span id="keys-total">0</span></div>
+      <div class="hud-card">🏫 Phòng: <span id="room-name">Sảnh Chính</span> (<span id="room-index">1</span>/6)</div>
+      <div class="hud-card" id="milk-status">🌊 Sữa: Yên tĩnh</div>
+    </div>
+    <div id="toast" class="toast hidden"></div>
+    <div class="crosshair">+</div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="script.js"></script>
+    <!-- Điều khiển cảm ứng cho điện thoại -->
+    <div id="mobile-controls" class="mobile-controls" aria-hidden="true">
+      <div id="joy-zone" class="joy-zone">
+        <div id="joy-base" class="joy-base">
+          <div id="joy-knob" class="joy-knob"></div>
+        </div>
+      </div>
+
+      <div id="look-zone" class="look-zone"></div>
+
+      <div class="mobile-actions">
+        <button id="btn-sprint" class="m-btn m-sprint" type="button">Chạy</button>
+        <button id="btn-open" class="m-btn m-open" type="button">Mở (F)</button>
+        <button id="btn-jump" class="m-btn m-jump" type="button">Nhảy</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <span>WASD: Di chuyển</span>
+      <span>•</span>
+      <span>Shift: Chạy nhanh</span>
+      <span>•</span>
+      <span>Space: Nhảy lên bàn/tủ</span>
+      <span>•</span>
+      <span>Kéo chuột / Q-E: Xoay</span>
+      <span>•</span>
+      <span>F: Mở cửa khóa</span>
+    </div>
+  </div>
+
+  <!-- Menu chính -->
+  <div id="menu-screen" class="overlay">
+    <div class="menu-box">
+      <header class="menu-header">
+        <h1>SIGMA HƯNG — MÊ CUNG 6 PHÒNG 3D</h1>
+        <p>Map chính: <code>models/map.glb</code> (tự quay về mê cung 6 phòng nếu chưa tải được). Leo lên bàn/tủ/bục khi <strong>Phun Sữa</strong> dâng lên.</p>
+      </header>
+
+      <div class="menu-tabs">
+        <button class="tab-btn active" data-tab="levels">1. Chọn màn chơi</button>
+        <button class="tab-btn" data-tab="monster">2. Thông tin quái vật</button>
+      </div>
+
+      <div id="tab-levels" class="tab-content active">
+        <button id="btn-play" class="stage-card stage-btn selected" type="button">Màn 1</button>
+      </div>
+
+      <div id="tab-monster" class="tab-content">
+        <div class="monster-info-layout">
+          <div class="monster-preview-wrap">
+            <div id="monster-3d-preview"></div>
+            <small>Khối 3D dày — SigMa Hưng (hien.png)</small>
+          </div>
+
+          <div class="monster-details">
+            <h2>SigMa Hưng</h2>
+            <p class="desc">Kẻ săn đuổi trong mê cung 6 phòng. Tốc độ chạy mặc định nhanh hơn người chơi — hãy tận dụng Shift, góc cua và vật kê cao.</p>
+
+            <ul class="stats">
+              <li><strong>Tốc độ:</strong> Nhanh hơn người chơi (cần Shift để bứt tốc)</li>
+              <li><strong>Sát thương chạm:</strong> Hạ gục ngay nếu áp sát</li>
+              <li><strong>Điểm yếu:</strong> Đứng trên bàn / quầy / tủ / bậc khi ngập sữa</li>
+            </ul>
+
+            <div class="skill-card">
+              <div class="skill-icon-circle">
+                <img src="highup.png" alt="HighUp Skill" />
+              </div>
+              <div>
+                <div class="skill-title">Tuyệt chiêu: Phun Sữa</div>
+                <p class="skill-desc">
+                  Hiện hộp <strong>highup.png</strong> phóng to rồi mờ dần trong <strong>1s</strong>, sau đó tạo làn sóng sữa kéo dài <strong>5s</strong>. Đứng dưới sàn trừ <strong>5 máu/s</strong>; đứng trên vật kê cao sẽ an toàn.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Màn hình kết thúc -->
+  <div id="end-screen" class="overlay hidden">
+    <div class="end-box">
+      <h1 id="end-title">Kết thúc</h1>
+      <p id="end-desc"></p>
+      <button id="btn-back-menu" class="primary-btn">Về Menu</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
 </body>
 </html>
