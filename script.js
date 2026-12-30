@@ -1,304 +1,1053 @@
-(() => {
-'use strict';
-const $ = s => document.querySelector(s);
-// Đường dẫn tính theo vị trí script.js nên chạy đúng ở sub-path (vd /freefure/)
-const BASE = document.currentScript.src;
-const url = f => new URL(f, BASE).href;
-const fallback = t => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><rect width="128" height="128" fill="#7a2430"/><text x="64" y="76" font-size="32" fill="#fff" text-anchor="middle">${t}</text></svg>`);
-document.querySelectorAll('img[data-img]').forEach(im => {
-  im.onerror = () => { im.onerror = null; im.src = fallback('SỮA'); };
-  im.src = url(im.dataset.img);
-});
-const face = new Image();
-const setFace = src => document.documentElement.style.setProperty('--face', `url("${src}")`);
-face.onload = () => setFace(face.src);
-face.onerror = () => setFace(fallback('HƯNG'));
-face.src = url('hien.png');
-document.body.classList.toggle('touch', matchMedia('(pointer:coarse)').matches);
+// =====================================================================
+// SIGMA HƯNG - 1 MÀN MÊ CUNG 6 PHÒNG (MAP.GLB MAIN + FALLBACK + MOBILE)
+// =====================================================================
 
-const renderer = new THREE.WebGLRenderer({ canvas: $('#game'), antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x141a2e);
-const camera = new THREE.PerspectiveCamera(75, 1, .1, 90);
-camera.rotation.order = 'YXZ';
-const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
-addEventListener('resize', resize); resize();
-scene.add(new THREE.HemisphereLight(0xdde6ff, 0x40384a, .55));
+const CELL = 4.8;
+const WALL_H = 4.2;
+const MODEL_DIR = "models/";
 
-const S = 16, H = 4, R = .35;
-const ROOMS = [ // theo thứ tự đường đi: [tên, cột, hàng, màu sàn, màu đèn]
-  ['Sảnh Chính',0,0,'#b9a88a',0xffe2b0], ['Phòng Học A',1,0,'#8fa98b',0xe8ffd8], ['Phòng Tin 1',2,0,'#6f7f9e',0x66aaff],
-  ['Thư Viện',2,1,'#8a6248',0xffb066], ['Kho Thiết Bị',1,1,'#77777a',0xd0d0ff], ['Lối Thoát',0,1,'#4f8a75',0x66ffaa]];
+// Đặt thành false nếu tạm chưa upload models/map.glb lên host để tránh 404
+const USE_GLB_MODELS = true;
+const AVAILABLE_GLB = new Set(["map.glb"]);
 
-let solids = [], doors = [], keys = [], blink = [], spin = [];
-const geo = new THREE.BoxGeometry(1,1,1), mats = {};
-const mat = (c, glow) => mats[c + '' + !!glow] ||= glow ? new THREE.MeshBasicMaterial({color:c}) : new THREE.MeshLambertMaterial({color:c});
-function box(x,y,z,w,h,d,c,glow,solid) { // y = mặt đáy
-  const m = new THREE.Mesh(geo, mat(c,glow));
-  m.scale.set(w,h,d); m.position.set(x,y+h/2,z); scene.add(m);
-  if (solid) solids.push({x1:x-w/2,x2:x+w/2,z1:z-d/2,z2:z+d/2,top:y+h});
-  return m;
-}
-function barrel(x,z,c) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(.45,.45,1,14), mat(c));
-  m.position.set(x,.5,z); scene.add(m);
-  box(x,.75,z,.95,.06,.95,0x333333);
-  solids.push({x1:x-.4,x2:x+.4,z1:z-.4,z2:z+.4,top:1});
-}
-function table(x,z) {
-  box(x,.78,z,2,.12,1.2,0xa8713d);
-  [-.85,.85].forEach(a => [-.45,.45].forEach(b => box(x+a,0,z+b,.12,.78,.12,0x4a3320)));
-  solids.push({x1:x-1,x2:x+1,z1:z-.6,z2:z+.6,top:.9});
-  box(x+1.7,0,z,1,.35,1,0xc49a5a,false,true); // pallet làm bậc
-  box(x-.7,.9,z,.08,.35,.08,0x222222); box(x-.7,1.25,z,.3,.15,.3,0xfff0a0,true); // đèn bàn
-}
-function floorMat(color) {
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const g = c.getContext('2d');
-  g.fillStyle = color; g.fillRect(0,0,64,64);
-  g.fillStyle = '#ffffff1c'; g.fillRect(0,0,32,32); g.fillRect(32,32,32,32);
-  g.strokeStyle = '#0006'; g.strokeRect(0,0,32,32); g.strokeRect(32,32,32,32);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(8,8);
-  return new THREE.MeshLambertMaterial({map:t});
-}
-function wall(x,z,w,d) {
-  box(x,0,z,w,H,d,0xd8d2c4,false,true);
-  box(x,0,z,w+.08,.3,d+.08,0x5a4636); // viền chân tường
-}
+const CUSTOM_MAP_FILE = "map.glb";
+const CUSTOM_MAP_SCALE = 1;
+let useCustomMap = false;
+const mapWallBoxes = [];
 
-ROOMS.forEach(([name,cx,cz,fc,lc], i) => {
-  const ox = cx*S, oz = cz*S, at = (x,z) => [ox+x, oz+z];
-  const f = new THREE.Mesh(new THREE.PlaneGeometry(S,S), floorMat(fc));
-  f.rotation.x = -Math.PI/2; f.position.set(ox+8,0,oz+8); scene.add(f);
-  box(ox+8,H,oz+8,S,.1,S,0x363d5c);
-  [4,12].forEach(x => box(ox+x,H-.08,oz+8,.4,.08,9,0xfff6d8,true));
-  const l = new THREE.PointLight(lc,.8,18); l.position.set(ox+8,3.4,oz+8); scene.add(l);
-  box(ox+8,.005,oz+8,4,.01,3,[0x9b2d30,0x2d5c9b,0x22304f,0x6b2d5c,0x55524a,0x1f6b4a][i]); // thảm
-  table(...at(3.5,3.5));
-  [[1.2,14.8],[14.8,1.2]].forEach(([x,z]) => { // cột đèn
-    box(ox+x,0,oz+z,.15,2.4,.15,0x222222,false,true); box(ox+x,2.4,oz+z,.5,.4,.5,lc,true);
-  });
-  box(...[ox+12,0,oz+1,1.6,1,.8], 0x7d8a99,false,true); // tủ hồ sơ (đứng được)
-  [.3,.65].forEach(y => box(ox+12,y,oz+1.42,1.4,.04,.04,0x222222));
-  if (i===1) [[11,4],[4,11],[12,11]].forEach(p => table(...at(...p)));
-  if (i===3 || i===0) [11,14].forEach(z => { // kệ sách
-    box(ox+3,0,oz+z,4,2.4,.6,0x6b4226,false,true);
-    for (let y=.3;y<2;y+=.7) for (let k=0;k<14;k++)
-      [-.33,.33].forEach(s => box(ox+1.3+k*.26,y,oz+z+s,.18,.35+(k%3)*.08,.1,[0xd9483b,0x3b82d9,0xe0b93a,0x3fa66a][(k+z)%4]));
-  });
-  if (i===2) [11,12.6,14.2].forEach(x => { // server rack
-    box(ox+x,0,oz+12.5,1,2.6,1,0x1b1f2a,false,true);
-    for (let y=.4;y<2.4;y+=.35) blink.push(box(ox+x-.2,y,oz+11.98,.1,.08,.04,y>1.2?0x33ff77:0xffaa22,true));
-  });
-  if (i===4 || i===5) {
-    [[11,12],[12.2,12],[11.6,13.2]].forEach(p => barrel(...at(...p), i===4?0x2f6fb0:0xb8442f));
-    box(ox+4,0,oz+12,2,.3,2,0xc49a5a,false,true); box(ox+4,.3,oz+12.3,1.4,.6,1.2,0xb08850,false,true);
+const ROOMS = [
+  { id: 1, name: "Sảnh Chính",   theme: "lobby",     gr: 0, gc: 0, locked: false, hasKey: true,  isExit: false },
+  { id: 2, name: "Phòng Học A",  theme: "classroom", gr: 0, gc: 1, locked: true,  hasKey: true,  isExit: false },
+  { id: 3, name: "Phòng Tin 1",  theme: "lab",       gr: 0, gc: 2, locked: false, hasKey: true,  isExit: false },
+  { id: 4, name: "Thư Viện",     theme: "library",   gr: 1, gc: 2, locked: true,  hasKey: true,  isExit: false },
+  { id: 5, name: "Kho Thiết Bị", theme: "storage",   gr: 1, gc: 1, locked: false, hasKey: false, isExit: false },
+  { id: 6, name: "Lối Thoát",    theme: "exit",      gr: 1, gc: 0, locked: true,  hasKey: false, isExit: true  },
+];
+
+const ROOM_R = 8;
+const ROOM_C = 8;
+const ROWS = ROOM_R * 2;
+const COLS = ROOM_C * 3;
+
+const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(1));
+const elevatedProps = [];
+const propColliders = [];
+const keys = [];
+const doors = [];
+let exitPos = null;
+
+const gltfLoader = typeof THREE.GLTFLoader !== "undefined" ? new THREE.GLTFLoader() : null;
+const gltfCache = new Map();
+
+function loadGLB(fileName, onReady, fallbackFn) {
+  if (!USE_GLB_MODELS || !gltfLoader || !AVAILABLE_GLB.has(fileName)) {
+    if (fallbackFn) fallbackFn();
+    return;
   }
-  // đèn thoát hiểm
-  blink.push(box(ox+8,3.2,oz+.3,1.2,.4,.1,0x22ff66,true));
-  const b = box(ox+8,3.75,oz+8,.9,.12,.18,0xff3333,true); if (i>=4) spin.push(b); else b.visible = false;
-});
 
-// Tường ngoài và tường ngăn
-wall(24,0,48,.4); wall(24,32,48,.4); wall(0,16,.4,32); wall(48,16,.4,32);
-const DOORS = [[16,8,0],[32,8,0],[40,16,1],[32,24,0],[16,24,0]]; // x,z,nằm ngang
-const lines = [[16,8,0],[32,8,0],[16,24,0],[32,24,0],[8,16,1],[24,16,1],[40,16,1]];
-lines.forEach(([x,z,h]) => {
-  const open = DOORS.some(d => d[0]===x && d[1]===z);
-  const seg = (o,len) => h ? wall(x+o,z,len,.4) : wall(x,z+o,.4,len);
-  if (!open) return seg(0,S);
-  seg(-4.75,6.5); seg(4.75,6.5);
-});
-DOORS.forEach(([x,z,h], i) => {
-  const mesh = box(x,0,z,h?3:.3,3.2,h?.3:3,0xc0582b,false,true);
-  const col = solids[solids.length-1];
-  box(x,3.2,z,h?3:.4,.8,h?.4:3,0xd8d2c4);
-  doors.push({x,z,mesh,col,open:false,i});
-  const r = ROOMS[i], k = new THREE.Group();
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(.18,.06,8,16), mat(0xffd700,true));
-  const stem = new THREE.Mesh(geo, mat(0xffd700,true)); stem.scale.set(.08,.45,.08); stem.position.y = -.35;
-  k.add(ring,stem); k.position.set(r[1]*S+3.5, 1.55, r[2]*S+3.5); scene.add(k); // trên bàn
-  keys.push({mesh:k,taken:false});
-});
-// Cột mốc Lối Thoát
-const EXIT = {x:4,z:24};
-const beam = new THREE.Mesh(new THREE.CylinderGeometry(.7,.7,H,20,1,true), new THREE.MeshBasicMaterial({color:0x66ffaa,transparent:true,opacity:.45,side:THREE.DoubleSide}));
-beam.position.set(EXIT.x,H/2,EXIT.z); scene.add(beam);
-
-// Quái vật: khối hộp dán hien.png
-const faceMat = new THREE.MeshBasicMaterial({color:0x7a2430});
-new THREE.TextureLoader().load(url('hien.png'), t => { faceMat.map = t; faceMat.color.set(0xffffff); faceMat.needsUpdate = true; });
-const monster = new THREE.Mesh(new THREE.BoxGeometry(1.2,1.2,1.2), faceMat); scene.add(monster);
-
-const milk = new THREE.Mesh(new THREE.PlaneGeometry(48,32), new THREE.MeshBasicMaterial({color:0xfffaf0,transparent:true,opacity:.75}));
-milk.rotation.x = -Math.PI/2; scene.add(milk);
-const wave = new THREE.Mesh(new THREE.TorusGeometry(1,.08,6,40), mat(0xffffff,true));
-wave.rotation.x = Math.PI/2; scene.add(wave);
-
-let state = 'menu', p, m, time, hitCd, skillT, phase, msgT, yaw, pitch;
-const input = {keys:{}, jx:0, jy:0, run:false};
-const say = (t,s=2) => { $('#msg').textContent = t; msgT = s; };
-function reset() {
-  p = {x:6,y:0,z:8,vy:0,ground:true,hp:100}; m = {x:8,z:13.5};
-  yaw = -Math.PI/2; pitch = 0; time = 0; hitCd = 0; skillT = 12; phase = 'idle';
-  doors.forEach(d => { d.open = false; d.mesh.position.y = 1.6; if (!solids.includes(d.col)) solids.push(d.col); });
-  keys.forEach(k => { k.taken = false; k.mesh.visible = true; });
-  milk.visible = wave.visible = false; $('#warn').classList.remove('play');
-}
-function start() {
-  reset(); state = 'play';
-  $('#menu').hidden = $('#end').hidden = true; $('#hud').hidden = false;
-  document.body.classList.add('playing'); say('Tìm chìa khóa trên bàn!',3);
-}
-function finish(title) {
-  state = 'end'; $('#endtitle').textContent = title; $('#end').hidden = false; $('#hud').hidden = true;
-  document.body.classList.remove('playing'); $('#warn').classList.remove('play'); release();
-}
-
-const hits = (s,x,z,r) => x+r>s.x1 && x-r<s.x2 && z+r>s.z1 && z-r<s.z2;
-const blocked = (x,z,y,r) => solids.some(s => s.top > y+.36 && hits(s,x,z,r));
-const roomAt = (x,z) => ROOMS.findIndex(r => r[1]===Math.min(2,Math.floor(x/S)) && r[2]===Math.min(1,Math.floor(z/S)));
-
-function openDoor() {
-  if (state!=='play') return;
-  const d = doors.find(d => !d.open && Math.hypot(p.x-d.x,p.z-d.z) < 2.8);
-  if (!d) return say('Không có cửa nào ở gần');
-  if (!keys[d.i].taken) return say('Cửa khóa! Tìm chìa trong ' + ROOMS[d.i][0]);
-  d.open = true; solids.splice(solids.indexOf(d.col),1); say('Đã mở cửa');
-}
-const jump = () => { if (state==='play' && p.ground) { p.vy = 6.5; p.ground = false; } };
-
-function moveMonster(dt) {
-  if (time < 6) return;
-  const mr = roomAt(m.x,m.z), pr = roomAt(p.x,p.z);
-  let tx = p.x, tz = p.z;
-  if (mr !== pr) { // đi qua cửa về phía phòng người chơi
-    const dir = Math.sign(pr-mr), [dx,dz] = DOORS[dir>0 ? mr : mr-1];
-    const next = ROOMS[mr+dir], here = ROOMS[mr];
-    const ux = next[1]-here[1], uz = next[2]-here[2];
-    const off = ux ? Math.abs(m.z-dz) : Math.abs(m.x-dx);
-    const k = off < .7 ? 1.5 : -1.5; // canh giữa cửa rồi mới đi qua
-    tx = dx+ux*k; tz = dz+uz*k;
+  if (gltfCache.has(fileName)) {
+    onReady(gltfCache.get(fileName).clone(true));
+    return;
   }
-  const a = Math.atan2(tz-m.z, tx-m.x), sp = (phase==='wave'?1.6:2.8)*dt;
-  for (const t of [0,.8,-.8,1.6,-1.6]) { // lách vật cản
-    const x = m.x+Math.cos(a+t)*sp, z = m.z+Math.sin(a+t)*sp;
-    if (!blocked(x,z,0,.55)) { m.x = x; m.z = z; break; }
+
+  gltfLoader.load(
+    MODEL_DIR + fileName,
+    (gltf) => {
+      gltfCache.set(fileName, gltf.scene);
+      onReady(gltf.scene.clone(true));
+    },
+    undefined,
+    () => {
+      if (fallbackFn) fallbackFn();
+    }
+  );
+}
+
+function fitAndPlace(obj, x, z, targetW, targetD, rotY = 0) {
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const sx = size.x > 0.001 ? targetW / size.x : 1;
+  const sz = size.z > 0.001 ? targetD / size.z : 1;
+  const scale = Math.min(sx, sz);
+  obj.scale.multiplyScalar(scale);
+
+  const box2 = new THREE.Box3().setFromObject(obj);
+  const center = new THREE.Vector3();
+  box2.getCenter(center);
+
+  obj.position.set(x - center.x, -box2.min.y, z - center.z);
+  obj.rotation.y = rotY;
+}
+
+function makeFallbackProp(type) {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.72 });
+  const darkWood = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.8 });
+  const metal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.45, roughness: 0.45 });
+  const screenMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+  const addPart = (w, h, d, mat, x, y, z, rx = 0, ry = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, 0);
+    g.add(m);
+    return m;
+  };
+
+  if (type === "banletan") {
+    addPart(2.8, 1.15, 1.15, wood, 0, 0.575, 0);
+    addPart(2.86, 0.1, 1.24, darkWood, 0, 1.18, 0);
+    addPart(0.9, 0.5, 0.08, metal, -0.5, 1.48, -0.25);
+    addPart(0.8, 0.4, 0.04, screenMat, -0.5, 1.48, -0.2);
+  } else if (type === "ghecho") {
+    addPart(2.2, 0.12, 0.7, metal, 0, 0.55, 0);
+    addPart(2.2, 0.5, 0.1, metal, 0, 0.85, -0.3);
+    [-0.95, 0.95].forEach((x) => addPart(0.12, 0.55, 0.65, metal, x, 0.275, 0));
+  } else if (type === "chaucay") {
+    const pot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.42, 0.32, 0.65, 12),
+      new THREE.MeshStandardMaterial({ color: 0x9a3412 })
+    );
+    pot.position.y = 0.325;
+    g.add(pot);
+    const leaf = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.62, 0),
+      new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.8 })
+    );
+    leaf.position.y = 1.15;
+    g.add(leaf);
+  } else if (type === "thungrac") {
+    const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.78, 12), metal);
+    bin.position.y = 0.39;
+    g.add(bin);
+  } else if (type === "banco") {
+    addPart(2.2, 0.12, 1.05, wood, 0, 1.08, 0);
+    [[-0.98, -0.44], [0.98, -0.44], [-0.98, 0.44], [0.98, 0.44]].forEach(([x, z]) => {
+      addPart(0.1, 1.04, 0.1, metal, x, 0.52, z);
+    });
+  } else if (type === "gheco") {
+    addPart(0.75, 0.1, 0.72, darkWood, 0, 0.56, 0);
+    addPart(0.75, 0.58, 0.1, darkWood, 0, 0.88, -0.32);
+    [[-0.3, -0.28], [0.3, -0.28], [-0.3, 0.28], [0.3, 0.28]].forEach(([x, z]) => {
+      addPart(0.08, 0.54, 0.08, metal, x, 0.27, z);
+    });
+  } else if (type === "banghehs") {
+    addPart(1.85, 0.1, 0.8, wood, 0, 0.98, -0.25);
+    addPart(1.85, 0.1, 0.65, wood, 0, 0.55, 0.42);
+    [[-0.82, -0.25], [0.82, -0.25]].forEach(([x, z]) => addPart(0.1, 0.95, 0.75, metal, x, 0.475, z));
+  } else if (type === "banghemaytinh") {
+    addPart(2.15, 0.12, 0.95, wood, 0, 1.1, -0.15);
+    [[-0.98, -0.52], [0.98, -0.52], [-0.98, 0.22], [0.98, 0.22]].forEach(([x, z]) => {
+      addPart(0.1, 1.06, 0.1, metal, x, 0.53, z);
+    });
+    addPart(0.86, 0.52, 0.07, metal, 0, 1.44, -0.38);
+    addPart(0.78, 0.44, 0.03, screenMat, 0, 1.44, -0.34);
+    addPart(0.28, 0.54, 0.52, metal, 0.75, 1.42, -0.25);
+    addPart(0.68, 0.1, 0.62, darkWood, 0, 0.6, 0.65);
+  } else if (type === "dongho") {
+    const clk = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 18), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+    clk.rotation.x = Math.PI / 2;
+    clk.position.y = 2.6;
+    g.add(clk);
+  } else if (type === "bangden") {
+    addPart(3.4, 1.35, 0.16, new THREE.MeshStandardMaterial({ color: 0x064e3b }), 0, 2.1, 0);
+    addPart(3.52, 0.12, 0.26, darkWood, 0, 1.4, 0.06);
+  } else if (type === "kesach") {
+    addPart(2.3, 2.45, 0.12, darkWood, 0, 1.225, -0.35);
+    [0.12, 0.75, 1.38, 2.01, 2.45].forEach((y) => addPart(2.35, 0.09, 0.76, darkWood, 0, y, 0));
+    [-1.12, 1.12].forEach((x) => addPart(0.12, 2.45, 0.76, darkWood, x, 1.225, 0));
+  } else if (type === "banthuvien") {
+    addPart(2.6, 0.14, 1.25, wood, 0, 1.1, 0);
+    [[-1.15, -0.5], [1.15, -0.5], [-1.15, 0.5], [1.15, 0.5]].forEach(([x, z]) => {
+      addPart(0.14, 1.05, 0.14, darkWood, x, 0.525, z);
+    });
+  } else if (type === "ghebac") {
+    addPart(1.05, 0.12, 0.95, metal, 0, 0.85, 0);
+    addPart(1.05, 0.1, 0.95, metal, 0, 0.45, 0.15);
+    [[-0.45, -0.38], [0.45, -0.38], [-0.45, 0.38], [0.45, 0.38]].forEach(([x, z]) => {
+      addPart(0.09, 0.85, 0.09, metal, x, 0.425, z);
+    });
+  } else if (type === "den") {
+    addPart(1.8, 0.12, 0.55, new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }), 0, WALL_H - 0.15, 0);
+  } else if (type === "thunggo") {
+    addPart(1.35, 1.22, 1.35, new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.85 }), 0, 0.61, 0);
+  } else if (type === "thang") {
+    const warn = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.5 });
+    [-0.45, 0.45].forEach((x) => {
+      addPart(0.08, 1.85, 0.08, warn, x, 0.92, -0.25, 0.18);
+      addPart(0.08, 1.85, 0.08, warn, x, 0.92, 0.25, -0.18);
+    });
+    [0.5, 1.0, 1.5].forEach((y) => addPart(0.95, 0.07, 0.14, warn, 0, y, -0.12));
+  } else if (type === "kesat") {
+    [0.12, 0.72, 1.32, 1.92, 2.42].forEach((y) => addPart(2.35, 0.08, 0.95, metal, 0, y, 0));
+    [[-1.12, -0.42], [1.12, -0.42], [-1.12, 0.42], [1.12, 0.42]].forEach(([x, z]) => {
+      addPart(0.09, 2.45, 0.09, metal, x, 1.225, z);
+    });
+  } else if (type === "xeday") {
+    addPart(1.0, 0.1, 0.9, metal, 0, 0.25, 0);
+    addPart(0.1, 1.35, 0.1, metal, -0.42, 0.92, -0.35);
+    addPart(0.1, 1.35, 0.1, metal, 0.42, 0.92, -0.35);
+  } else if (type === "dochuachay") {
+    addPart(1.15, 1.3, 0.5, new THREE.MeshStandardMaterial({ color: 0x991b1b }), 0, 1.2, 0);
+  } else if (type === "bien") {
+    addPart(2.1, 0.65, 0.22, new THREE.MeshBasicMaterial({ color: 0x22c55e }), 0, 2.9, 0);
+  } else if (type === "canhbao") {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.2, 12), new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309 }));
+    b.position.y = 0.6;
+    g.add(b);
+  } else if (type === "hangrao") {
+    addPart(2.2, 0.16, 0.25, new THREE.MeshStandardMaterial({ color: 0xfacc15 }), 0, 0.95, 0);
+    [-0.95, 0.95].forEach((x) => addPart(0.14, 1.1, 0.14, metal, x, 0.55, 0));
+  } else {
+    addPart(1.4, 1.0, 1.0, wood, 0, 0.5, 0);
   }
+
+  return g;
+}
+
+function addProp(scene, fileName, type, x, z, { w = 1.6, d = 1.0, rotY = 0, standable = false, standY = 1.15, blockWalk = true }) {
+  const holder = new THREE.Group();
+  scene.add(holder);
+
+  const applyFallback = () => {
+    const fb = makeFallbackProp(type);
+    fb.position.set(x, 0, z);
+    fb.rotation.y = rotY;
+    holder.add(fb);
+  };
+
+  loadGLB(
+    fileName,
+    (model) => {
+      fitAndPlace(model, x, z, w, d, rotY);
+      holder.add(model);
+    },
+    applyFallback
+  );
+
+  if (standable) {
+    elevatedProps.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, topY: standY });
+  }
+  if (blockWalk) {
+    propColliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, blockWalk: true });
+  }
+}
+
+function gridToWorld(r, c) {
+  return {
+    x: (c - COLS / 2 + 0.5) * CELL,
+    z: (r - ROWS / 2 + 0.5) * CELL,
+  };
+}
+
+function worldToGrid(x, z) {
+  return {
+    c: Math.floor(x / CELL + COLS / 2),
+    r: Math.floor(z / CELL + ROWS / 2),
+  };
+}
+
+function buildMaze6Rooms() {
+  for (let r = 0; r < ROWS; r++) grid[r].fill(1);
+  elevatedProps.length = 0;
+  propColliders.length = 0;
+  keys.length = 0;
+  doors.length = 0;
+
+  for (const room of ROOMS) {
+    const br = room.gr * ROOM_R;
+    const bc = room.gc * ROOM_C;
+
+    for (let r = br + 1; r < br + ROOM_R - 1; r++) {
+      for (let c = bc + 1; c < bc + ROOM_C - 1; c++) {
+        grid[r][c] = 0;
+      }
+    }
+
+    if (!room.isExit) {
+      if (room.id % 2 === 1) {
+        grid[br + 2][bc + 4] = 1;
+        grid[br + 3][bc + 4] = 1;
+      } else {
+        grid[br + 4][bc + 2] = 1;
+        grid[br + 4][bc + 3] = 1;
+      }
+    }
+
+    if (room.hasKey) {
+      const kp = gridToWorld(br + 1, bc + ROOM_C - 2);
+      keys.push({ roomId: room.id, collected: false, x: kp.x, z: kp.z });
+    }
+    if (room.isExit) {
+      exitPos = gridToWorld(br + 4, bc + 4);
+    }
+  }
+
+  for (let i = 0; i < ROOMS.length - 1; i++) {
+    const a = ROOMS[i];
+    const b = ROOMS[i + 1];
+    const brA = a.gr * ROOM_R, bcA = a.gc * ROOM_C;
+    const brB = b.gr * ROOM_R, bcB = b.gc * ROOM_C;
+
+    let dr, dc, rotY = 0;
+    if (b.gc === a.gc + 1) {
+      dr = brA + 4; dc = bcA + ROOM_C - 1;
+      grid[dr][dc] = 0; grid[dr][bcB] = 0;
+      rotY = Math.PI / 2;
+    } else if (b.gc === a.gc - 1) {
+      dr = brA + 4; dc = bcA;
+      grid[dr][dc] = 0; grid[dr][bcB + ROOM_C - 1] = 0;
+      rotY = Math.PI / 2;
+    } else if (b.gr === a.gr + 1) {
+      dr = brA + ROOM_R - 1; dc = bcA + 4;
+      grid[dr][dc] = 0; grid[brB][dc] = 0;
+      rotY = 0;
+    }
+
+    const dp = gridToWorld(dr, dc);
+    doors.push({ roomId: b.id, locked: b.locked, x: dp.x, z: dp.z, rotY, pivot: null });
+  }
+}
+
+function populateFurniture6Rooms(scene) {
+  for (const room of ROOMS) {
+    const br = room.gr * ROOM_R;
+    const bc = room.gc * ROOM_C;
+    const pA = gridToWorld(br + 2, bc + 2);
+    const pB = gridToWorld(br + 5, bc + 2);
+    const pC = gridToWorld(br + 5, bc + 5);
+    const pD = gridToWorld(br + 2, bc + 6);
+    const center = gridToWorld(br + 4, bc + 4);
+
+    addProp(scene, "den.glb", "den", center.x, center.z, { w: 1.8, d: 0.6, blockWalk: false });
+
+    if (room.theme === "lobby") {
+      addProp(scene, "banletan.glb", "banletan", pA.x, pA.z, { w: 2.8, d: 1.2, standable: true, standY: 1.22 });
+      addProp(scene, "ghecho.glb", "ghecho", pB.x, pB.z, { w: 2.2, d: 0.8, standable: true, standY: 0.72 });
+      addProp(scene, "chaucay.glb", "chaucay", pC.x, pC.z, { w: 1.0, d: 1.0 });
+      addProp(scene, "thungrac.glb", "thungrac", pD.x, pD.z, { w: 0.7, d: 0.7, blockWalk: false });
+      addProp(scene, "dongho.glb", "dongho", center.x, br + 1.2, { w: 0.9, d: 0.25, blockWalk: false });
+    } else if (room.theme === "classroom") {
+      addProp(scene, "banco.glb", "banco", pA.x, pA.z, { w: 2.2, d: 1.1, standable: true, standY: 1.12 });
+      addProp(scene, "gheco.glb", "gheco", pA.x, pA.z + 1.3, { w: 0.8, d: 0.8, blockWalk: false });
+      addProp(scene, "banghehs.glb", "banghehs", pB.x, pB.z, { w: 1.9, d: 1.3, standable: true, standY: 1.02 });
+      addProp(scene, "banghehs.glb", "banghehs", pC.x, pC.z, { w: 1.9, d: 1.3, standable: true, standY: 1.02 });
+      addProp(scene, "bangden.glb", "bangden", center.x, br + 1.2, { w: 3.4, d: 0.25, blockWalk: false });
+      addProp(scene, "dongho.glb", "dongho", pD.x, pD.z, { w: 0.8, d: 0.25, blockWalk: false });
+      addProp(scene, "thungrac.glb", "thungrac", pC.x + 1.5, pC.z, { w: 0.7, d: 0.7, blockWalk: false });
+    } else if (room.theme === "lab") {
+      addProp(scene, "banghemaytinh.glb", "banghemaytinh", pA.x, pA.z, { w: 2.2, d: 1.5, standable: true, standY: 1.15 });
+      addProp(scene, "banghemaytinh.glb", "banghemaytinh", pB.x, pB.z, { w: 2.2, d: 1.5, standable: true, standY: 1.15 });
+      addProp(scene, "banghemaytinh.glb", "banghemaytinh", pC.x, pC.z, { w: 2.2, d: 1.5, standable: true, standY: 1.15 });
+      addProp(scene, "ghecho.glb", "ghecho", pD.x, pD.z, { w: 2.0, d: 0.8, standable: true, standY: 0.72 });
+      addProp(scene, "thungrac.glb", "thungrac", pA.x + 1.5, pA.z, { w: 0.7, d: 0.7, blockWalk: false });
+    } else if (room.theme === "library") {
+      addProp(scene, "kesach.glb", "kesach", pA.x, pA.z, { w: 2.4, d: 0.9 });
+      addProp(scene, "banthuvien.glb", "banthuvien", pB.x, pB.z, { w: 2.6, d: 1.3, standable: true, standY: 1.15 });
+      addProp(scene, "ghebac.glb", "ghebac", pC.x, pC.z, { w: 1.1, d: 1.0, standable: true, standY: 0.88 });
+      addProp(scene, "chaucay.glb", "chaucay", pD.x, pD.z, { w: 1.0, d: 1.0 });
+      addProp(scene, "thungrac.glb", "thungrac", pB.x + 1.7, pB.z, { w: 0.7, d: 0.7, blockWalk: false });
+    } else if (room.theme === "storage") {
+      addProp(scene, "kesat.glb", "kesat", pA.x, pA.z, { w: 2.4, d: 1.0 });
+      addProp(scene, "thunggo.glb", "thunggo", pB.x, pB.z, { w: 1.4, d: 1.4, standable: true, standY: 1.24 });
+      addProp(scene, "thang.glb", "thang", pC.x, pC.z, { w: 1.2, d: 1.2, standable: true, standY: 1.55 });
+      addProp(scene, "xeday.glb", "xeday", pD.x, pD.z, { w: 1.2, d: 1.0, blockWalk: false });
+      addProp(scene, "dochuachay.glb", "dochuachay", center.x + 1.7, center.z, { w: 1.2, d: 0.6, blockWalk: false });
+    } else if (room.theme === "exit") {
+      addProp(scene, "bien.glb", "bien", exitPos.x, exitPos.z, { w: 2.2, d: 0.4, blockWalk: false });
+      addProp(scene, "canhbao.glb", "canhbao", pA.x, pA.z, { w: 0.8, d: 0.8, blockWalk: false });
+      addProp(scene, "hangrao.glb", "hangrao", pB.x, pB.z, { w: 2.2, d: 0.5 });
+      addProp(scene, "dochuachay.glb", "dochuachay", pC.x, pC.z, { w: 1.2, d: 0.6, blockWalk: false });
+      addProp(scene, "xeday.glb", "xeday", pD.x, pD.z, { w: 1.2, d: 1.0, blockWalk: false });
+    }
+  }
+}
+
+function loadCustomMap(scene, onLoaded, onFail) {
+  mapWallBoxes.length = 0;
+  useCustomMap = false;
+
+  if (!USE_GLB_MODELS || !gltfLoader || !AVAILABLE_GLB.has(CUSTOM_MAP_FILE)) {
+    if (onFail) onFail();
+    return;
+  }
+
+  gltfLoader.load(
+    MODEL_DIR + CUSTOM_MAP_FILE,
+    (gltf) => {
+      const root = gltf.scene;
+      root.scale.setScalar(CUSTOM_MAP_SCALE);
+
+      const box = new THREE.Box3().setFromObject(root);
+      if (!box.isEmpty()) {
+        root.position.y -= box.min.y;
+      }
+
+      root.traverse((child) => {
+        if (!child.isMesh) return;
+        child.updateWorldMatrix(true, true);
+        const name = (child.name || "").toLowerCase();
+        const b = new THREE.Box3().setFromObject(child);
+        const h = b.max.y - b.min.y;
+
+        if (name.includes("floor") || name.includes("ground") || h < 0.25) return;
+
+        if (name.includes("wall") || h >= 2.2) {
+          mapWallBoxes.push({ minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z });
+        } else {
+          elevatedProps.push({
+            minX: b.min.x, maxX: b.max.x,
+            minZ: b.min.z, maxZ: b.max.z,
+            topY: b.max.y,
+          });
+        }
+      });
+
+      scene.add(root);
+      useCustomMap = true;
+      if (onLoaded) onLoaded(root);
+    },
+    undefined,
+    () => {
+      if (onFail) onFail();
+    }
+  );
+}
+
+function applyDoorVisualState(d) {
+  if (!d.pivot) return;
+  d.pivot.rotation.y = d.locked ? 0 : Math.PI * 0.52;
+}
+
+// =====================================================================
+// Scene, Orientation, Mobile Controls & Loop
+// =====================================================================
+let scene, camera, renderer, monsterMesh, milkWaveMesh;
+let gameRunning = false;
+let lastTime = performance.now();
+let dismissRotateHint = false;
+
+const texLoader = new THREE.TextureLoader();
+const hienTex = texLoader.load("hien.png");
+
+const player = {
+  x: 0, y: 1.65, z: 0, vy: 0, yaw: 0, pitch: 0,
+  hp: 100, keysCount: 0, grounded: true,
+  baseSpeed: 5.5, sprintSpeed: 8.9,
+};
+
+const monster = {
+  x: 0, y: 1.6, z: 0,
+  speed: 6.25,
+  skillTimer: 7.5,
+  milkActiveTimer: 0,
+  milkTickTimer: 0,
+};
+
+const input = {};
+let isDragging = false;
+let prevX = 0;
+
+const touchState = {
+  moveX: 0,
+  moveY: 0,
+  sprintToggle: false,
+  openPulse: 0,
+  joyId: null,
+  lookId: null,
+  lastLookX: 0,
+  lastLookY: 0,
+};
+
+const rotateHintEl = document.getElementById("rotate-hint");
+
+function isTouchDevice() {
+  return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+}
+
+function isPortrait() {
+  return window.innerHeight > window.innerWidth * 1.05;
+}
+
+async function requestLandscapeLock() {
+  try {
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      await document.documentElement.requestFullscreen().catch(() => {});
+    }
+    if (screen.orientation && screen.orientation.lock) {
+      await screen.orientation.lock("landscape").catch(() => {});
+    }
+  } catch (_) {}
+}
+
+function syncRotateHint() {
+  if (!rotateHintEl) return;
+  if (gameRunning && isTouchDevice() && isPortrait() && !dismissRotateHint) {
+    rotateHintEl.classList.remove("hidden");
+  } else {
+    rotateHintEl.classList.add("hidden");
+  }
+}
+
+function resetMobileInputs() {
+  touchState.moveX = 0;
+  touchState.moveY = 0;
+  touchState.joyId = null;
+  touchState.lookId = null;
+  touchState.openPulse = 0;
+  input["Space"] = false;
+  input["KeyF"] = false;
+  const knob = document.getElementById("joy-knob");
+  if (knob) knob.style.transform = "translate(-50%, -50%)";
+}
+
+function initMobileControls() {
+  const joyZone = document.getElementById("joy-zone");
+  const joyKnob = document.getElementById("joy-knob");
+  const btnSprint = document.getElementById("btn-sprint");
+  const btnJump = document.getElementById("btn-jump");
+  const btnOpen = document.getElementById("btn-open");
+  if (!joyZone) return;
+
+  const maxR = 36;
+  const isUiControl = (target) =>
+    Boolean(target && target.closest("#joy-zone, .mobile-actions, .hud-top, .toast, #rotate-hint"));
+
+  const updateJoystick = (touch) => {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = touch.clientX - cx;
+    let dy = touch.clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    touchState.moveX = dx / maxR;
+    touchState.moveY = dy / maxR;
+  };
+
+  joyZone.addEventListener("touchstart", (e) => {
+    if (!gameRunning) return;
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    touchState.joyId = t.identifier;
+    updateJoystick(t);
+  }, { passive: false });
+
+  joyZone.addEventListener("touchmove", (e) => {
+    if (!gameRunning || touchState.joyId === null) return;
+    e.preventDefault();
+    const t = Array.from(e.changedTouches).find((x) => x.identifier === touchState.joyId);
+    if (t) updateJoystick(t);
+  }, { passive: false });
+
+  const endJoy = (e) => {
+    const ended = Array.from(e.changedTouches).some((x) => x.identifier === touchState.joyId);
+    if (!ended) return;
+    touchState.joyId = null;
+    touchState.moveX = 0;
+    touchState.moveY = 0;
+    joyKnob.style.transform = "translate(-50%, -50%)";
+  };
+  joyZone.addEventListener("touchend", endJoy);
+  joyZone.addEventListener("touchcancel", endJoy);
+
+  window.addEventListener("touchstart", (e) => {
+    if (!gameRunning || touchState.lookId !== null) return;
+    for (const t of Array.from(e.changedTouches)) {
+      if (t.identifier === touchState.joyId) continue;
+      if (isUiControl(t.target)) continue;
+      touchState.lookId = t.identifier;
+      touchState.lastLookX = t.clientX;
+      touchState.lastLookY = t.clientY;
+      break;
+    }
+  }, { passive: true });
+
+  window.addEventListener("touchmove", (e) => {
+    if (!gameRunning || touchState.lookId === null) return;
+    const t = Array.from(e.changedTouches).find((x) => x.identifier === touchState.lookId);
+    if (!t) return;
+    const dx = t.clientX - touchState.lastLookX;
+    const dy = t.clientY - touchState.lastLookY;
+    touchState.lastLookX = t.clientX;
+    touchState.lastLookY = t.clientY;
+
+    player.yaw -= dx * 0.008;
+    player.pitch = Math.max(-1.05, Math.min(1.05, player.pitch - dy * 0.006));
+  }, { passive: true });
+
+  const endLook = (e) => {
+    const ended = Array.from(e.changedTouches).some((x) => x.identifier === touchState.lookId);
+    if (ended) touchState.lookId = null;
+  };
+  window.addEventListener("touchend", endLook);
+  window.addEventListener("touchcancel", endLook);
+
+  btnSprint?.addEventListener("click", () => {
+    touchState.sprintToggle = !touchState.sprintToggle;
+    btnSprint.classList.toggle("active", touchState.sprintToggle);
+  });
+
+  btnJump?.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    input["Space"] = true;
+  }, { passive: false });
+  btnJump?.addEventListener("touchend", () => { input["Space"] = false; });
+  btnJump?.addEventListener("touchcancel", () => { input["Space"] = false; });
+
+  btnOpen?.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    touchState.openPulse = 0.35;
+    input["KeyF"] = true;
+  }, { passive: false });
+  btnOpen?.addEventListener("touchend", () => { input["KeyF"] = false; });
+}
+
+const menuScreen = document.getElementById("menu-screen");
+const endScreen = document.getElementById("end-screen");
+const hud = document.getElementById("hud");
+const milkAlert = document.getElementById("milk-alert");
+const milkStatusEl = document.getElementById("milk-status");
+const hpEl = document.getElementById("hp-val");
+const keysEl = document.getElementById("keys-val");
+const keysTotalEl = document.getElementById("keys-total");
+const roomNameEl = document.getElementById("room-name");
+const roomIndexEl = document.getElementById("room-index");
+const toastEl = document.getElementById("toast");
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.remove("hidden");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => toastEl.classList.add("hidden"), 2400);
+}
+
+document.querySelectorAll(".tab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".tab-content").forEach((c) => c.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+  });
+});
+
+function initMonsterPreview() {
+  const wrap = document.getElementById("monster-3d-preview");
+  if (!wrap) return;
+  const pScene = new THREE.Scene();
+  const pCam = new THREE.PerspectiveCamera(45, wrap.clientWidth / Math.max(1, wrap.clientHeight), 0.1, 50);
+  pCam.position.set(0, 0.2, 4.4);
+  const pRen = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  pRen.setSize(wrap.clientWidth, wrap.clientHeight);
+  wrap.innerHTML = "";
+  wrap.appendChild(pRen.domElement);
+
+  pScene.add(new THREE.AmbientLight(0xffffff, 1.1));
+  const geo = new THREE.BoxGeometry(1.75, 2.55, 0.85);
+  const sideMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+  const faceMat = new THREE.MeshStandardMaterial({ map: hienTex });
+  const slab = new THREE.Mesh(geo, [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat]);
+  pScene.add(slab);
+
+  (function loop() {
+    requestAnimationFrame(loop);
+    slab.rotation.y += 0.015;
+    pRen.render(pScene, pCam);
+  })();
+}
+
+function initGameScene() {
+  buildMaze6Rooms();
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b101b);
+  scene.fog = new THREE.FogExp2(0x0b101b, 0.026);
+
+  camera = new THREE.PerspectiveCamera(75, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 220);
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  const container = document.getElementById("game-container");
+  container.innerHTML = "";
+  container.appendChild(renderer.domElement);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+  const dir = new THREE.DirectionalLight(0xf8fafc, 0.75);
+  dir.position.set(30, 50, 30);
+  scene.add(dir);
+
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(COLS * CELL, ROWS * CELL),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.82 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  scene.add(floor);
+
+  const wallGroup = new THREE.Group();
+  scene.add(wallGroup);
+
+  const buildFallbackWallsAndProps = () => {
+    const wallGeo = new THREE.BoxGeometry(CELL, WALL_H, CELL);
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+    const trimGeo = new THREE.BoxGeometry(CELL * 1.01, 0.25, CELL * 1.01);
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (grid[r][c] === 1) {
+          const pos = gridToWorld(r, c);
+          const w = new THREE.Mesh(wallGeo, wallMat);
+          w.position.set(pos.x, WALL_H / 2, pos.z);
+          wallGroup.add(w);
+          const trim = new THREE.Mesh(trimGeo, trimMat);
+          trim.position.set(pos.x, 0.125, pos.z);
+          wallGroup.add(trim);
+        }
+      }
+    }
+    populateFurniture6Rooms(scene);
+  };
+
+  loadCustomMap(
+    scene,
+    () => {
+      showToast("Đã tải map.glb làm map chính!");
+    },
+    () => {
+      buildFallbackWallsAndProps();
+    }
+  );
+
+  for (const k of keys) {
+    const holder = new THREE.Group();
+    holder.position.set(k.x, 1.25, k.z);
+    scene.add(holder);
+    loadGLB(
+      "key.glb",
+      (model) => {
+        model.scale.setScalar(0.6);
+        holder.add(model);
+      },
+      () => {
+        const m = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.45),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e })
+        );
+        holder.add(m);
+      }
+    );
+    k.holder = holder;
+  }
+
+  for (const d of doors) {
+    const frame = new THREE.Group();
+    frame.position.set(d.x, 0, d.z);
+    frame.rotation.y = d.rotY;
+
+    const pivot = new THREE.Group();
+    pivot.position.set(-1.3, 0, 0);
+    frame.add(pivot);
+
+    loadGLB(
+      "cua.glb",
+      (model) => {
+        const box = new THREE.Box3().setFromObject(model);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const scale = Math.min(2.6 / Math.max(0.01, size.x), 3.3 / Math.max(0.01, size.y));
+        model.scale.multiplyScalar(scale);
+        const box2 = new THREE.Box3().setFromObject(model);
+        model.position.set(1.3 - (box2.min.x + box2.max.x) / 2, -box2.min.y, 0);
+        pivot.add(model);
+      },
+      () => {
+        const leaf = new THREE.Mesh(
+          new THREE.BoxGeometry(2.6, 3.3, 0.25),
+          new THREE.MeshStandardMaterial({ color: d.locked ? 0xef4444 : 0x22c55e })
+        );
+        leaf.position.set(1.3, 1.65, 0);
+        pivot.add(leaf);
+      }
+    );
+
+    d.pivot = pivot;
+    applyDoorVisualState(d);
+    scene.add(frame);
+  }
+
+  const mGeo = new THREE.BoxGeometry(1.85, 3.1, 0.95);
+  const mSide = new THREE.MeshStandardMaterial({ color: 0x111827 });
+  const mFace = new THREE.MeshStandardMaterial({ map: hienTex });
+  monsterMesh = new THREE.Mesh(mGeo, [mSide, mSide, mSide, mSide, mFace, mFace]);
+  scene.add(monsterMesh);
+
+  milkWaveMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(COLS * CELL, 1.0, ROWS * CELL),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 })
+  );
+  milkWaveMesh.position.set(0, -5, 0);
+  scene.add(milkWaveMesh);
+
+  const sp = gridToWorld(4, 2);
+  player.x = sp.x; player.z = sp.z; player.y = 1.65; player.vy = 0; player.pitch = 0;
+  player.hp = 100; player.keysCount = 0;
+
+  const mp = gridToWorld(6, 6);
+  monster.x = mp.x; monster.z = mp.z; monster.y = 1.6;
+  monster.skillTimer = 7.0; monster.milkActiveTimer = 0;
+
+  keysTotalEl.textContent = keys.length;
+  updateHud();
+}
+
+function getPropHeightAt(x, z) {
+  let h = 0;
+  for (const p of elevatedProps) {
+    if (x >= p.minX - 0.35 && x <= p.maxX + 0.35 && z >= p.minZ - 0.35 && z <= p.maxZ + 0.35) {
+      if (p.topY > h) h = p.topY;
+    }
+  }
+  return h;
+}
+
+function isBlocked(x, z) {
+  if (useCustomMap) {
+    for (const b of mapWallBoxes) {
+      if (x >= b.minX - 0.35 && x <= b.maxX + 0.35 && z >= b.minZ - 0.35 && z <= b.maxZ + 0.35) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  const g = worldToGrid(x, z);
+  if (g.r < 0 || g.c < 0 || g.r >= ROWS || g.c >= COLS) return true;
+  if (grid[g.r][g.c] === 1) return true;
+  for (const d of doors) {
+    if (d.locked && Math.hypot(x - d.x, z - d.z) < 1.8) return true;
+  }
+  for (const p of propColliders) {
+    if (!p.blockWalk) continue;
+    if (x >= p.minX - 0.35 && x <= p.maxX + 0.35 && z >= p.minZ - 0.35 && z <= p.maxZ + 0.35) return true;
+  }
+  return false;
+}
+
+function triggerMilkSkill() {
+  milkAlert.classList.remove("hidden");
+  milkAlert.style.animation = "none";
+  void milkAlert.offsetWidth;
+  milkAlert.style.animation = "milkPopFade 1s ease-out forwards";
+  setTimeout(() => milkAlert.classList.add("hidden"), 1000);
+
+  monster.milkActiveTimer = 5.0;
+  monster.milkTickTimer = 0;
+  showToast("SigMa Hưng PHUN SỮA! Nhảy lên bàn/tủ/bậc ngay!");
+}
+
+function updateHud() {
+  hpEl.textContent = Math.max(0, Math.ceil(player.hp));
+  keysEl.textContent = player.keysCount;
+  const g = worldToGrid(player.x, player.z);
+  const gr = Math.floor(g.r / ROOM_R);
+  const gc = Math.floor(g.c / ROOM_C);
+  const room = ROOMS.find((r) => r.gr === gr && r.gc === gc) || ROOMS[0];
+  roomNameEl.textContent = room.name;
+  roomIndexEl.textContent = room.id;
+  milkStatusEl.textContent = monster.milkActiveTimer > 0
+    ? `🥛 Sóng sữa: ${monster.milkActiveTimer.toFixed(1)}s (-5 HP/s)`
+    : "🌊 Sữa: Yên tĩnh";
+}
+
+function endGame(won, msg) {
+  gameRunning = false;
+  resetMobileInputs();
+  syncRotateHint();
+  hud.classList.add("hidden");
+  endScreen.classList.remove("hidden");
+  document.getElementById("end-title").textContent = won ? "Thoát thành công!" : "Bị hạ gục!";
+  document.getElementById("end-desc").textContent = msg;
 }
 
 function update(dt) {
-  time += dt; hitCd -= dt;
-  const k = input.keys;
-  let fw = (k.KeyW||k.ArrowUp?1:0) - (k.KeyS||k.ArrowDown?1:0) - input.jy;
-  let sd = (k.KeyD||k.ArrowRight?1:0) - (k.KeyA||k.ArrowLeft?1:0) + input.jx;
-  const len = Math.max(1, Math.hypot(fw,sd)), sp = (k.ShiftLeft||input.run ? 6.5 : 4)*dt/len;
-  const dx = (-Math.sin(yaw)*fw + Math.cos(yaw)*sd)*sp, dz = (-Math.cos(yaw)*fw - Math.sin(yaw)*sd)*sp;
-  if (!blocked(p.x+dx,p.z,p.y,R)) p.x += dx;
-  if (!blocked(p.x,p.z+dz,p.y,R)) p.z += dz;
-  const floor = solids.reduce((h,s) => s.top<=p.y+.36 && hits(s,p.x,p.z,R*.7) ? Math.max(h,s.top) : h, 0);
-  p.vy -= 18*dt; p.y += p.vy*dt;
-  p.ground = p.y <= floor;
-  if (p.ground) { p.y = floor; p.vy = 0; }
+  if (!gameRunning) return;
 
-  keys.forEach((key,i) => {
-    if (!key.taken && Math.hypot(p.x-key.mesh.position.x, p.z-key.mesh.position.z) < 1.7) {
-      key.taken = true; key.mesh.visible = false; say('Nhặt được chìa khóa ' + ROOMS[i][0]);
+  if (touchState.openPulse > 0) {
+    touchState.openPulse = Math.max(0, touchState.openPulse - dt);
+  }
+
+  if (input["KeyQ"]) player.yaw += 2.2 * dt;
+  if (input["KeyE"]) player.yaw -= 2.2 * dt;
+
+  const isSprinting = input["ShiftLeft"] || input["ShiftRight"] || touchState.sprintToggle;
+  const speed = isSprinting ? player.sprintSpeed : player.baseSpeed;
+
+  let f = -touchState.moveY;
+  let s = touchState.moveX;
+  if (input["KeyW"] || input["ArrowUp"]) f += 1;
+  if (input["KeyS"] || input["ArrowDown"]) f -= 1;
+  if (input["KeyD"] || input["ArrowRight"]) s += 1;
+  if (input["KeyA"] || input["ArrowLeft"]) s -= 1;
+
+  if (f || s) {
+    const len = Math.hypot(f, s);
+    f /= len; s /= len;
+    const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+    const dx = (-sin * f + cos * s) * speed * dt;
+    const dz = (-cos * f - sin * s) * speed * dt;
+    if (!isBlocked(player.x + dx, player.z)) player.x += dx;
+    if (!isBlocked(player.x, player.z + dz)) player.z += dz;
+  }
+
+  const propTop = getPropHeightAt(player.x, player.z);
+  const eyeFloor = 1.65 + propTop;
+  if (input["Space"] && player.grounded) {
+    player.vy = 7.0;
+    player.grounded = false;
+  }
+  player.vy -= 18 * dt;
+  player.y += player.vy * dt;
+  if (player.y <= eyeFloor) {
+    player.y = eyeFloor;
+    player.vy = 0;
+    player.grounded = true;
+  }
+
+  camera.position.set(player.x, player.y, player.z);
+  camera.rotation.order = "YXZ";
+  camera.rotation.y = player.yaw;
+  camera.rotation.x = player.pitch;
+
+  for (const k of keys) {
+    if (k.collected) continue;
+    k.holder.rotation.y += dt * 2.5;
+    if (Math.hypot(player.x - k.x, player.z - k.z) < 2.2) {
+      k.collected = true;
+      k.holder.visible = false;
+      player.keysCount++;
+      showToast(`Đã nhặt chìa khóa Phòng ${k.roomId}!`);
     }
-    key.mesh.rotation.y += 2*dt;
-  });
-  doors.forEach(d => { if (d.open && d.mesh.position.y > -1.7) d.mesh.position.y -= 3*dt; });
-
-  moveMonster(dt);
-  monster.position.set(m.x, 1+Math.sin(time*4)*.12, m.z);
-  monster.rotation.y = Math.atan2(p.x-m.x, p.z-m.z);
-  if (time>6 && hitCd<=0 && p.y<1.6 && Math.hypot(p.x-m.x,p.z-m.z)<1.2) {
-    p.hp -= 40; hitCd = 1.5; $('#hurt').style.opacity = 1; say('SigMa Hưng tóm được bạn!');
   }
 
-  skillT -= dt;
-  if (skillT <= 0) {
-    if (phase==='idle') {
-      phase = 'warn'; skillT = 1;
-      const w = $('#warn'); w.classList.remove('play'); void w.offsetWidth; w.classList.add('play');
-    } else if (phase==='warn') { phase = 'wave'; skillT = 5; $('#warn').classList.remove('play'); }
-    else { phase = 'idle'; skillT = 14; }
+  for (const d of doors) {
+    if (d.locked && player.keysCount > 0 && Math.hypot(player.x - d.x, player.z - d.z) < 2.9) {
+      if (input["KeyF"] || touchState.openPulse > 0 || Math.hypot(player.x - d.x, player.z - d.z) < 1.95) {
+        d.locked = false;
+        player.keysCount--;
+        applyDoorVisualState(d);
+        showToast(`Đã mở khóa cửa Phòng ${d.roomId}!`);
+      }
+    }
   }
-  milk.visible = wave.visible = phase==='wave';
-  if (phase==='wave') {
-    milk.position.set(24, .18+Math.sin(time*5)*.03, 16);
-    wave.position.set(m.x,.25,m.z); wave.scale.setScalar(1+(time*6)%9);
-    const safe = p.ground && p.y >= .25;
-    if (!safe) p.hp -= 5*dt;
-    if (msgT<=0) say(safe ? 'An toàn trên cao' : 'Đang ngập sữa! -5 HP/s', .2);
+
+  if (exitPos && Math.hypot(player.x - exitPos.x, player.z - exitPos.z) < 2.6) {
+    endGame(true, "Bạn đã vượt qua Màn 1 (6 phòng) và thoát khỏi SigMa Hưng!");
+    return;
   }
-  if (hitCd < 1.2) $('#hurt').style.opacity = 0;
-  if ((msgT -= dt) <= 0) $('#msg').textContent = '';
-  $('#hp').style.width = Math.max(0,p.hp)+'%';
-  $('#hptext').textContent = Math.ceil(Math.max(0,p.hp))+' HP';
-  const r = roomAt(p.x,p.z);
-  $('#room').textContent = `Phòng ${r+1}: ${ROOMS[r][0]}`;
-  $('#keys').textContent = `Chìa khóa ${keys.filter(k=>k.taken).length}/5`;
-  if (p.hp <= 0) finish('Bạn đã bị hạ gục');
-  else if (Math.hypot(p.x-EXIT.x,p.z-EXIT.z) < 1) finish('Bạn đã thoát khỏi mê cung!');
+
+  monster.skillTimer -= dt;
+  if (monster.skillTimer <= 0 && monster.milkActiveTimer <= 0) {
+    triggerMilkSkill();
+    monster.skillTimer = 13.0;
+  }
+
+  if (monster.milkActiveTimer > 0) {
+    monster.milkActiveTimer -= dt;
+    milkWaveMesh.position.y = 0.45;
+    monster.milkTickTimer += dt;
+    if (monster.milkTickTimer >= 1.0) {
+      monster.milkTickTimer -= 1.0;
+      const onProp = getPropHeightAt(player.x, player.z) >= 0.75 && player.y >= 2.35;
+      if (!onProp) {
+        player.hp -= 5;
+        showToast("Dính sóng sữa! -5 HP (đứng trên bàn/tủ/bậc để né)");
+      }
+    }
+  } else {
+    milkWaveMesh.position.y = -5;
+  }
+
+  const dxm = player.x - monster.x;
+  const dzm = player.z - monster.z;
+  const distM = Math.hypot(dxm, dzm) || 1;
+  const stepX = (dxm / distM) * monster.speed * dt;
+  const stepZ = (dzm / distM) * monster.speed * dt;
+  if (!isBlocked(monster.x + stepX, monster.z)) monster.x += stepX;
+  if (!isBlocked(monster.x, monster.z + stepZ)) monster.z += stepZ;
+
+  monsterMesh.position.set(monster.x, monster.y, monster.z);
+  monsterMesh.lookAt(player.x, monster.y, player.z);
+
+  if (distM < 1.35) { endGame(false, "SigMa Hưng đã bắt được bạn!"); return; }
+  if (player.hp <= 0) { endGame(false, "Bạn đã hết máu vì làn sóng sữa!"); return; }
+
+  updateHud();
 }
 
-// ---- Điều khiển ----
-addEventListener('keydown', e => {
-  input.keys[e.code] = true;
-  if (state!=='play') return;
-  if (e.code==='Space') { e.preventDefault(); jump(); }
-  if (e.code==='KeyF' && !e.repeat) openDoor();
-});
-addEventListener('keyup', e => input.keys[e.code] = false);
-const cv = $('#game');
-let look = null;
-cv.addEventListener('pointerdown', e => { if (!look) { look = {id:e.pointerId,x:e.clientX,y:e.clientY}; cv.setPointerCapture(e.pointerId); } });
-cv.addEventListener('pointermove', e => {
-  if (!look || e.pointerId!==look.id || state!=='play') return;
-  yaw -= (e.clientX-look.x)*.005; pitch = Math.max(-1.2,Math.min(1.2,pitch-(e.clientY-look.y)*.004));
-  look.x = e.clientX; look.y = e.clientY;
-});
-['pointerup','pointercancel','lostpointercapture'].forEach(n => cv.addEventListener(n, e => { if (look && e.pointerId===look.id) look = null; }));
-
-const joy = $('#joy'), knob = joy.firstElementChild;
-let joyId = null;
-function stick(e) {
-  const r = joy.getBoundingClientRect();
-  let x = (e.clientX-r.left-r.width/2)/45, y = (e.clientY-r.top-r.height/2)/45;
-  const l = Math.max(1,Math.hypot(x,y)); x/=l; y/=l;
-  input.jx = x; input.jy = y; knob.style.transform = `translate(${x*40}px,${y*40}px)`;
+function animate() {
+  requestAnimationFrame(animate);
+  const now = performance.now();
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+  update(dt);
+  if (renderer && scene && camera) renderer.render(scene, camera);
 }
-function joyEnd() { joyId = null; input.jx = input.jy = 0; knob.style.transform = ''; }
-joy.addEventListener('pointerdown', e => { joyId = e.pointerId; joy.setPointerCapture(joyId); stick(e); });
-joy.addEventListener('pointermove', e => { if (e.pointerId===joyId) stick(e); });
-['pointerup','pointercancel'].forEach(n => joy.addEventListener(n, joyEnd));
-const runBtn = $('#bRun');
-runBtn.addEventListener('pointerdown', () => { input.run = !input.run; runBtn.classList.toggle('on',input.run); }); // bật/tắt
-$('#bOpen').addEventListener('pointerdown', openDoor);
-$('#bJump').addEventListener('pointerdown', jump);
-function release() { input.keys = {}; input.run = false; runBtn.classList.remove('on'); joyEnd(); look = null; }
-addEventListener('blur', release);
 
-document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
-  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on',t===b));
-  $('#play').hidden = b.dataset.tab!=='play'; $('#info').hidden = b.dataset.tab!=='info';
+document.getElementById("btn-play").addEventListener("click", async () => {
+  menuScreen.classList.add("hidden");
+  endScreen.classList.add("hidden");
+  hud.classList.remove("hidden");
+  resetMobileInputs();
+  initGameScene();
+  gameRunning = true;
+  lastTime = performance.now();
+  if (isTouchDevice()) {
+    await requestLandscapeLock();
+  }
+  syncRotateHint();
 });
-$('#start').onclick = $('#again').onclick = start;
-$('#home').onclick = () => { state = 'menu'; $('#end').hidden = true; $('#menu').hidden = false; };
-$('#skip').onclick = () => document.body.classList.add('portraitok');
 
-reset();
-const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
-  const paused = getComputedStyle($('#rotate')).display !== 'none';
-  if (state==='play' && !paused) update(dt);
-  blink.forEach((b,i) => b.visible = Math.sin(t*3+i*1.7) > -.6);
-  spin.forEach(s => s.rotation.y = t*6);
-  camera.position.set(p.x, p.y+1.6, p.z);
-  camera.rotation.set(pitch, yaw, 0);
-  renderer.render(scene, camera);
+document.getElementById("btn-try-landscape")?.addEventListener("click", async () => {
+  await requestLandscapeLock();
+  syncRotateHint();
 });
-})();
+
+document.getElementById("btn-dismiss-rotate")?.addEventListener("click", () => {
+  dismissRotateHint = true;
+  syncRotateHint();
+});
+
+document.getElementById("btn-back-menu").addEventListener("click", () => {
+  endScreen.classList.add("hidden");
+  menuScreen.classList.remove("hidden");
+});
+
+window.addEventListener("keydown", (e) => { input[e.code] = true; });
+window.addEventListener("keyup", (e) => { input[e.code] = false; });
+window.addEventListener("mousedown", (e) => { isDragging = true; prevX = e.clientX; });
+window.addEventListener("mouseup", () => { isDragging = false; });
+window.addEventListener("mousemove", (e) => {
+  if (!gameRunning || !isDragging) return;
+  player.yaw -= (e.clientX - prevX) * 0.0055;
+  prevX = e.clientX;
+});
+
+window.addEventListener("resize", () => {
+  syncRotateHint();
+  if (!renderer || !camera) return;
+  camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+window.addEventListener("orientationchange", () => {
+  setTimeout(syncRotateHint, 180);
+});
+
+initMonsterPreview();
+animate();
+initMobileControls();
