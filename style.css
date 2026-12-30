@@ -411,3 +411,26 @@ body {
     display: none !important;
   }
 }
+.map-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.map-btn {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.map-btn.active {
+  background: linear-gradient(135deg, #0f766e, #0ea5e9);
+  border-color: #7dd3fc;
+  color: #ffffff;
+}
