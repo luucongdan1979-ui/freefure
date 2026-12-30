@@ -1,14 +1,19 @@
 // =====================================================================
-// SIGMA HƯNG - 1 MÀN MÊ CUNG 6 PHÒNG (SAFE GLB + LANDSCAPE + 3 ROUND BTNS)
+// SIGMA HƯNG - 1 MÀN MÊ CUNG 6 PHÒNG (MAP.GLB MAIN + FALLBACK + MOBILE)
 // =====================================================================
 
 const CELL = 4.8;
 const WALL_H = 4.2;
 const MODEL_DIR = "models/";
 
-// Đổi thành true khi đã upload đủ file .glb lên repo/models/
-const USE_GLB_MODELS = false;
-const AVAILABLE_GLB = new Set([]);
+// Bật map.glb làm map chính; các món khác vẫn an toàn qua AVAILABLE_GLB
+const USE_GLB_MODELS = true;
+const AVAILABLE_GLB = new Set(["map.glb"]);
+
+const CUSTOM_MAP_FILE = "map.glb";
+const CUSTOM_MAP_SCALE = 1;
+let useCustomMap = false;
+const mapWallBoxes = [];
 
 const ROOMS = [
   { id: 1, name: "Sảnh Chính",   theme: "lobby",     gr: 0, gc: 0, locked: false, hasKey: true,  isExit: false },
@@ -359,6 +364,57 @@ function populateFurniture6Rooms(scene) {
   }
 }
 
+function loadCustomMap(scene, onLoaded, onFail) {
+  mapWallBoxes.length = 0;
+  useCustomMap = false;
+
+  if (!USE_GLB_MODELS || !gltfLoader || !AVAILABLE_GLB.has(CUSTOM_MAP_FILE)) {
+    if (onFail) onFail();
+    return;
+  }
+
+  gltfLoader.load(
+    MODEL_DIR + CUSTOM_MAP_FILE,
+    (gltf) => {
+      const root = gltf.scene;
+      root.scale.setScalar(CUSTOM_MAP_SCALE);
+
+      const box = new THREE.Box3().setFromObject(root);
+      if (!box.isEmpty()) {
+        root.position.y -= box.min.y;
+      }
+
+      root.traverse((child) => {
+        if (!child.isMesh) return;
+        child.updateWorldMatrix(true, true);
+        const name = (child.name || "").toLowerCase();
+        const b = new THREE.Box3().setFromObject(child);
+        const h = b.max.y - b.min.y;
+
+        if (name.includes("floor") || name.includes("ground") || h < 0.25) return;
+
+        if (name.includes("wall") || h >= 2.2) {
+          mapWallBoxes.push({ minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z });
+        } else {
+          elevatedProps.push({
+            minX: b.min.x, maxX: b.max.x,
+            minZ: b.min.z, maxZ: b.max.z,
+            topY: b.max.y,
+          });
+        }
+      });
+
+      scene.add(root);
+      useCustomMap = true;
+      if (onLoaded) onLoaded(root);
+    },
+    undefined,
+    () => {
+      if (onFail) onFail();
+    }
+  );
+}
+
 function applyDoorVisualState(d) {
   if (!d.pivot) return;
   d.pivot.rotation.y = d.locked ? 0 : Math.PI * 0.52;
@@ -500,7 +556,6 @@ function initMobileControls() {
   joyZone.addEventListener("touchend", endJoy);
   joyZone.addEventListener("touchcancel", endJoy);
 
-  // Vuốt bằng tay ở bất kỳ vùng trống nào để điều hướng góc nhìn
   window.addEventListener("touchstart", (e) => {
     if (!gameRunning || touchState.lookId !== null) return;
     for (const t of Array.from(e.changedTouches)) {
@@ -632,26 +687,40 @@ function initGameScene() {
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
 
-  const wallGeo = new THREE.BoxGeometry(CELL, WALL_H, CELL);
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
-  const trimGeo = new THREE.BoxGeometry(CELL * 1.01, 0.25, CELL * 1.01);
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+  const wallGroup = new THREE.Group();
+  scene.add(wallGroup);
 
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      if (grid[r][c] === 1) {
-        const pos = gridToWorld(r, c);
-        const w = new THREE.Mesh(wallGeo, wallMat);
-        w.position.set(pos.x, WALL_H / 2, pos.z);
-        scene.add(w);
-        const trim = new THREE.Mesh(trimGeo, trimMat);
-        trim.position.set(pos.x, 0.125, pos.z);
-        scene.add(trim);
+  const buildFallbackWallsAndProps = () => {
+    const wallGeo = new THREE.BoxGeometry(CELL, WALL_H, CELL);
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+    const trimGeo = new THREE.BoxGeometry(CELL * 1.01, 0.25, CELL * 1.01);
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (grid[r][c] === 1) {
+          const pos = gridToWorld(r, c);
+          const w = new THREE.Mesh(wallGeo, wallMat);
+          w.position.set(pos.x, WALL_H / 2, pos.z);
+          wallGroup.add(w);
+          const trim = new THREE.Mesh(trimGeo, trimMat);
+          trim.position.set(pos.x, 0.125, pos.z);
+          wallGroup.add(trim);
+        }
       }
     }
-  }
+    populateFurniture6Rooms(scene);
+  };
 
-  populateFurniture6Rooms(scene);
+  loadCustomMap(
+    scene,
+    () => {
+      showToast("Đã tải map.glb làm map chính!");
+    },
+    () => {
+      buildFallbackWallsAndProps();
+    }
+  );
 
   for (const k of keys) {
     const holder = new THREE.Group();
@@ -746,6 +815,15 @@ function getPropHeightAt(x, z) {
 }
 
 function isBlocked(x, z) {
+  if (useCustomMap) {
+    for (const b of mapWallBoxes) {
+      if (x >= b.minX - 0.35 && x <= b.maxX + 0.35 && z >= b.minZ - 0.35 && z <= b.maxZ + 0.35) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   const g = worldToGrid(x, z);
   if (g.r < 0 || g.c < 0 || g.r >= ROWS || g.c >= COLS) return true;
   if (grid[g.r][g.c] === 1) return true;
