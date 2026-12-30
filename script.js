@@ -1,5 +1,5 @@
 // =====================================================================
-// SIGMA HƯNG - 1 MÀN MÊ CUNG 6 PHÒNG (SAFE GLB + FALLBACK + MOBILE SWIPE)
+// SIGMA HƯNG - 1 MÀN MÊ CUNG 6 PHÒNG (SAFE GLB + LANDSCAPE + 3 ROUND BTNS)
 // =====================================================================
 
 const CELL = 4.8;
@@ -365,11 +365,12 @@ function applyDoorVisualState(d) {
 }
 
 // =====================================================================
-// Scene, Mobile Controls & Loop
+// Scene, Orientation, Mobile Controls & Loop
 // =====================================================================
 let scene, camera, renderer, monsterMesh, milkWaveMesh;
 let gameRunning = false;
 let lastTime = performance.now();
+let dismissRotateHint = false;
 
 const texLoader = new THREE.TextureLoader();
 const hienTex = texLoader.load("hien.png");
@@ -403,6 +404,36 @@ const touchState = {
   lastLookY: 0,
 };
 
+const rotateHintEl = document.getElementById("rotate-hint");
+
+function isTouchDevice() {
+  return window.matchMedia("(hover: none) and (pointer: coarse)").matches || window.innerWidth <= 900;
+}
+
+function isPortrait() {
+  return window.innerHeight > window.innerWidth * 1.05;
+}
+
+async function requestLandscapeLock() {
+  try {
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      await document.documentElement.requestFullscreen().catch(() => {});
+    }
+    if (screen.orientation && screen.orientation.lock) {
+      await screen.orientation.lock("landscape").catch(() => {});
+    }
+  } catch (_) {}
+}
+
+function syncRotateHint() {
+  if (!rotateHintEl) return;
+  if (gameRunning && isTouchDevice() && isPortrait() && !dismissRotateHint) {
+    rotateHintEl.classList.remove("hidden");
+  } else {
+    rotateHintEl.classList.add("hidden");
+  }
+}
+
 function resetMobileInputs() {
   touchState.moveX = 0;
   touchState.moveY = 0;
@@ -425,7 +456,7 @@ function initMobileControls() {
 
   const maxR = 36;
   const isUiControl = (target) =>
-    Boolean(target && target.closest("#joy-zone, .mobile-actions, .hud-top, .toast"));
+    Boolean(target && target.closest("#joy-zone, .mobile-actions, .hud-top, .toast, #rotate-hint"));
 
   const updateJoystick = (touch) => {
     const rect = joyZone.getBoundingClientRect();
@@ -757,6 +788,7 @@ function updateHud() {
 function endGame(won, msg) {
   gameRunning = false;
   resetMobileInputs();
+  syncRotateHint();
   hud.classList.add("hidden");
   endScreen.classList.remove("hidden");
   document.getElementById("end-title").textContent = won ? "Thoát thành công!" : "Bị hạ gục!";
@@ -887,7 +919,7 @@ function animate() {
   if (renderer && scene && camera) renderer.render(scene, camera);
 }
 
-document.getElementById("btn-play").addEventListener("click", () => {
+document.getElementById("btn-play").addEventListener("click", async () => {
   menuScreen.classList.add("hidden");
   endScreen.classList.add("hidden");
   hud.classList.remove("hidden");
@@ -895,6 +927,20 @@ document.getElementById("btn-play").addEventListener("click", () => {
   initGameScene();
   gameRunning = true;
   lastTime = performance.now();
+  if (isTouchDevice()) {
+    await requestLandscapeLock();
+  }
+  syncRotateHint();
+});
+
+document.getElementById("btn-try-landscape")?.addEventListener("click", async () => {
+  await requestLandscapeLock();
+  syncRotateHint();
+});
+
+document.getElementById("btn-dismiss-rotate")?.addEventListener("click", () => {
+  dismissRotateHint = true;
+  syncRotateHint();
 });
 
 document.getElementById("btn-back-menu").addEventListener("click", () => {
@@ -913,10 +959,15 @@ window.addEventListener("mousemove", (e) => {
 });
 
 window.addEventListener("resize", () => {
+  syncRotateHint();
   if (!renderer || !camera) return;
   camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+window.addEventListener("orientationchange", () => {
+  setTimeout(syncRotateHint, 180);
 });
 
 initMonsterPreview();
