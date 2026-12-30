@@ -23,7 +23,6 @@ html, body {
   display: none !important;
 }
 
-/* Cảnh báo hộp sữa phóng to + mờ dần trong 1s */
 .milk-alert {
   position: fixed;
   inset: 0;
@@ -46,31 +45,20 @@ html, body {
 }
 
 .milk-alert span {
-  background: rgba(15, 23, 42, 0.9);
+  background: rgba(15, 23, 42, 0.92);
   border: 2px solid #facc15;
   color: #fef08a;
   padding: 8px 18px;
   border-radius: 999px;
   font-weight: 800;
-  letter-spacing: 0.5px;
 }
 
 @keyframes milkPopFade {
-  0% {
-    opacity: 0;
-    transform: scale(0.35);
-  }
-  25% {
-    opacity: 1;
-    transform: scale(1.22);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.65);
-  }
+  0% { opacity: 0; transform: scale(0.35); }
+  25% { opacity: 1; transform: scale(1.22); }
+  100% { opacity: 0; transform: scale(1.65); }
 }
 
-/* HUD */
 #hud {
   position: fixed;
   inset: 0;
@@ -89,7 +77,7 @@ html, body {
 }
 
 .hud-card {
-  background: rgba(15, 23, 42, 0.82);
+  background: rgba(15, 23, 42, 0.84);
   border: 1px solid rgba(255, 255, 255, 0.16);
   padding: 8px 14px;
   border-radius: 10px;
@@ -99,7 +87,7 @@ html, body {
 
 .toast {
   align-self: center;
-  background: rgba(30, 41, 59, 0.92);
+  background: rgba(30, 41, 59, 0.94);
   border: 1px solid #38bdf8;
   color: #e0f2fe;
   padding: 10px 18px;
@@ -121,14 +109,13 @@ html, body {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  background: rgba(15, 23, 42, 0.8);
+  background: rgba(15, 23, 42, 0.82);
   padding: 8px 16px;
   border-radius: 999px;
   font-size: 12.5px;
   color: #cbd5e1;
 }
 
-/* Menu Overlay */
 .overlay {
   position: fixed;
   inset: 0;
@@ -142,7 +129,7 @@ html, body {
 }
 
 .menu-box, .end-box {
-  width: min(96vw, 860px);
+  width: min(96vw, 880px);
   background: #111827;
   border: 1px solid #334155;
   border-radius: 18px;
@@ -190,18 +177,12 @@ html, body {
   color: #fff;
 }
 
-.tab-content {
-  display: none;
-}
+.tab-content { display: none; }
+.tab-content.active { display: block; }
 
-.tab-content.active {
-  display: block;
-}
-
-/* Grid 10 phòng */
 .room-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
   gap: 10px;
   margin-bottom: 20px;
 }
@@ -225,24 +206,10 @@ html, body {
   background: rgba(34, 197, 94, 0.12);
 }
 
-.room-card .num {
-  font-size: 12px;
-  color: #94a3b8;
-  font-weight: 700;
-}
+.room-card .num { font-size: 12px; color: #94a3b8; font-weight: 700; }
+.room-card .title { font-size: 14px; font-weight: 700; margin: 4px 0; }
+.room-card .tag { font-size: 11px; color: #facc15; }
 
-.room-card .title {
-  font-size: 14px;
-  font-weight: 700;
-  margin: 4px 0;
-}
-
-.room-card .tag {
-  font-size: 11px;
-  color: #facc15;
-}
-
-/* Tab thông tin quái vật */
 .monster-info-layout {
   display: grid;
   grid-template-columns: 280px 1fr;
@@ -251,9 +218,7 @@ html, body {
 }
 
 @media (max-width: 720px) {
-  .monster-info-layout {
-    grid-template-columns: 1fr;
-  }
+  .monster-info-layout { grid-template-columns: 1fr; }
 }
 
 .monster-preview-wrap {
@@ -278,18 +243,8 @@ html, body {
   color: #94a3b8;
 }
 
-.monster-details h2 {
-  font-size: 22px;
-  color: #f87171;
-  margin-bottom: 8px;
-}
-
-.monster-details .desc {
-  font-size: 14px;
-  color: #cbd5e1;
-  line-height: 1.5;
-  margin-bottom: 12px;
-}
+.monster-details h2 { font-size: 22px; color: #f87171; margin-bottom: 8px; }
+.monster-details .desc { font-size: 14px; color: #cbd5e1; line-height: 1.5; margin-bottom: 12px; }
 
 .stats {
   list-style: none;
@@ -301,7 +256,6 @@ html, body {
   margin-bottom: 16px;
 }
 
-/* Hình tròn viền đen có hình sữa highup.png ở trong */
 .skill-card {
   display: flex;
   gap: 14px;
@@ -326,28 +280,11 @@ html, body {
   box-shadow: 0 0 0 2px #facc15;
 }
 
-.skill-icon-circle img {
-  width: 82%;
-  height: 82%;
-  object-fit: contain;
-}
+.skill-icon-circle img { width: 82%; height: 82%; object-fit: contain; }
+.skill-title { font-weight: 800; color: #fde047; margin-bottom: 4px; }
+.skill-desc { font-size: 13px; color: #cbd5e1; line-height: 1.45; }
 
-.skill-title {
-  font-weight: 800;
-  color: #fde047;
-  margin-bottom: 4px;
-}
-
-.skill-desc {
-  font-size: 13px;
-  color: #cbd5e1;
-  line-height: 1.45;
-}
-
-.menu-actions {
-  display: flex;
-  justify-content: flex-end;
-}
+.menu-actions { display: flex; justify-content: flex-end; }
 
 .primary-btn {
   background: #16a34a;
@@ -360,16 +297,6 @@ html, body {
   cursor: pointer;
 }
 
-.primary-btn:hover {
-  background: #22c55e;
-}
-
-.end-box h1 {
-  font-size: 28px;
-  margin-bottom: 10px;
-}
-
-.end-box p {
-  color: #cbd5e1;
-  margin-bottom: 20px;
-}
+.primary-btn:hover { background: #22c55e; }
+.end-box h1 { font-size: 28px; margin-bottom: 10px; }
+.end-box p { color: #cbd5e1; margin-bottom: 20px; }
