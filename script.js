@@ -1,10 +1,16 @@
 // =====================================================================
-// SIGMA HƯNG - 1 MÀN MÊ CUNG 6 PHÒNG (FULL models/*.glb + TRẠNG THÁI CỬA)
+// SIGMA HƯNG - 1 MÀN MÊ CUNG 6 PHÒNG (SAFE GLB + FALLBACK NỘI THẤT CHI TIẾT)
 // =====================================================================
 
 const CELL = 4.8;
 const WALL_H = 4.2;
 const MODEL_DIR = "models/";
+
+// Đổi thành true khi đã upload đủ file .glb lên repo/models/
+const USE_GLB_MODELS = false;
+const AVAILABLE_GLB = new Set([
+  // Ví dụ: "key.glb", "cua.glb", "banletan.glb"
+]);
 
 const ROOMS = [
   { id: 1, name: "Sảnh Chính",   theme: "lobby",     gr: 0, gc: 0, locked: false, hasKey: true,  isExit: false },
@@ -24,24 +30,20 @@ const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(1));
 const elevatedProps = [];
 const propColliders = [];
 const keys = [];
-const doors = []; // { roomId, locked, pivot, x, z, rotY }
+const doors = [];
 let exitPos = null;
 
 const gltfLoader = typeof THREE.GLTFLoader !== "undefined" ? new THREE.GLTFLoader() : null;
 const gltfCache = new Map();
 
 function loadGLB(fileName, onReady, fallbackFn) {
-  if (!gltfLoader) {
+  if (!USE_GLB_MODELS || !gltfLoader || !AVAILABLE_GLB.has(fileName)) {
     if (fallbackFn) fallbackFn();
     return;
   }
+
   if (gltfCache.has(fileName)) {
-    const cached = gltfCache.get(fileName);
-    if (cached === "FAILED") {
-      if (fallbackFn) fallbackFn();
-      return;
-    }
-    onReady(cached.clone(true));
+    onReady(gltfCache.get(fileName).clone(true));
     return;
   }
 
@@ -53,7 +55,6 @@ function loadGLB(fileName, onReady, fallbackFn) {
     },
     undefined,
     () => {
-      gltfCache.set(fileName, "FAILED");
       if (fallbackFn) fallbackFn();
     }
   );
@@ -76,9 +77,154 @@ function fitAndPlace(obj, x, z, targetW, targetD, rotY = 0) {
   obj.rotation.y = rotY;
 }
 
-function addProp(scene, fileName, x, z, { w = 1.6, d = 1.0, rotY = 0, standable = false, standY = 1.15, blockWalk = true, fallback }) {
+// =====================================================================
+// Fallback nội thất 3D chi tiết (dùng khi chưa có file .glb tương ứng)
+// =====================================================================
+function makeFallbackProp(type) {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.72 });
+  const darkWood = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.8 });
+  const metal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.45, roughness: 0.45 });
+  const screenMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+  const addPart = (w, h, d, mat, x, y, z, rx = 0, ry = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, 0);
+    g.add(m);
+    return m;
+  };
+
+  if (type === "banletan") {
+    addPart(2.8, 1.15, 1.15, wood, 0, 0.575, 0);
+    addPart(2.86, 0.1, 1.24, darkWood, 0, 1.18, 0);
+    addPart(0.9, 0.5, 0.08, metal, -0.5, 1.48, -0.25);
+    addPart(0.8, 0.4, 0.04, screenMat, -0.5, 1.48, -0.2);
+  } else if (type === "ghecho") {
+    addPart(2.2, 0.12, 0.7, metal, 0, 0.55, 0);
+    addPart(2.2, 0.5, 0.1, metal, 0, 0.85, -0.3);
+    [-0.95, 0.95].forEach((x) => addPart(0.12, 0.55, 0.65, metal, x, 0.275, 0));
+  } else if (type === "chaucay") {
+    const pot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.42, 0.32, 0.65, 12),
+      new THREE.MeshStandardMaterial({ color: 0x9a3412 })
+    );
+    pot.position.y = 0.325;
+    g.add(pot);
+    const leaf = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.62, 0),
+      new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.8 })
+    );
+    leaf.position.y = 1.15;
+    g.add(leaf);
+  } else if (type === "thungrac") {
+    const bin = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.36, 0.28, 0.78, 12),
+      metal
+    );
+    bin.position.y = 0.39;
+    g.add(bin);
+  } else if (type === "banco") {
+    addPart(2.2, 0.12, 1.05, wood, 0, 1.08, 0);
+    [[-0.98, -0.44], [0.98, -0.44], [-0.98, 0.44], [0.98, 0.44]].forEach(([x, z]) => {
+      addPart(0.1, 1.04, 0.1, metal, x, 0.52, z);
+    });
+  } else if (type === "gheco") {
+    addPart(0.75, 0.1, 0.72, darkWood, 0, 0.56, 0);
+    addPart(0.75, 0.58, 0.1, darkWood, 0, 0.88, -0.32);
+    [[-0.3, -0.28], [0.3, -0.28], [-0.3, 0.28], [0.3, 0.28]].forEach(([x, z]) => {
+      addPart(0.08, 0.54, 0.08, metal, x, 0.27, z);
+    });
+  } else if (type === "banghehs") {
+    addPart(1.85, 0.1, 0.8, wood, 0, 0.98, -0.25);
+    addPart(1.85, 0.1, 0.65, wood, 0, 0.55, 0.42);
+    [[-0.82, -0.25], [0.82, -0.25]].forEach(([x, z]) => addPart(0.1, 0.95, 0.75, metal, x, 0.475, z));
+  } else if (type === "banghemaytinh") {
+    addPart(2.15, 0.12, 0.95, wood, 0, 1.1, -0.15);
+    [[-0.98, -0.52], [0.98, -0.52], [-0.98, 0.22], [0.98, 0.22]].forEach(([x, z]) => {
+      addPart(0.1, 1.06, 0.1, metal, x, 0.53, z);
+    });
+    addPart(0.86, 0.52, 0.07, metal, 0, 1.44, -0.38);
+    addPart(0.78, 0.44, 0.03, screenMat, 0, 1.44, -0.34);
+    addPart(0.28, 0.54, 0.52, metal, 0.75, 1.42, -0.25);
+    addPart(0.68, 0.1, 0.62, darkWood, 0, 0.6, 0.65);
+  } else if (type === "dongho") {
+    const clk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.42, 0.42, 0.14, 18),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+    );
+    clk.rotation.x = Math.PI / 2;
+    clk.position.y = 2.6;
+    g.add(clk);
+  } else if (type === "bangden") {
+    addPart(3.4, 1.35, 0.16, new THREE.MeshStandardMaterial({ color: 0x064e3b }), 0, 2.1, 0);
+    addPart(3.52, 0.12, 0.26, darkWood, 0, 1.4, 0.06);
+  } else if (type === "kesach") {
+    addPart(2.3, 2.45, 0.12, darkWood, 0, 1.225, -0.35);
+    [0.12, 0.75, 1.38, 2.01, 2.45].forEach((y) => addPart(2.35, 0.09, 0.76, darkWood, 0, y, 0));
+    [-1.12, 1.12].forEach((x) => addPart(0.12, 2.45, 0.76, darkWood, x, 1.225, 0));
+  } else if (type === "banthuvien") {
+    addPart(2.6, 0.14, 1.25, wood, 0, 1.1, 0);
+    [[-1.15, -0.5], [1.15, -0.5], [-1.15, 0.5], [1.15, 0.5]].forEach(([x, z]) => {
+      addPart(0.14, 1.05, 0.14, darkWood, x, 0.525, z);
+    });
+  } else if (type === "ghebac") {
+    addPart(1.05, 0.12, 0.95, metal, 0, 0.85, 0);
+    addPart(1.05, 0.1, 0.95, metal, 0, 0.45, 0.15);
+    [[-0.45, -0.38], [0.45, -0.38], [-0.45, 0.38], [0.45, 0.38]].forEach(([x, z]) => {
+      addPart(0.09, 0.85, 0.09, metal, x, 0.425, z);
+    });
+  } else if (type === "den") {
+    addPart(1.8, 0.12, 0.55, new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }), 0, WALL_H - 0.15, 0);
+  } else if (type === "thunggo") {
+    addPart(1.35, 1.22, 1.35, new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.85 }), 0, 0.61, 0);
+  } else if (type === "thang") {
+    const warn = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.5 });
+    [-0.45, 0.45].forEach((x) => {
+      addPart(0.08, 1.85, 0.08, warn, x, 0.92, -0.25, 0.18);
+      addPart(0.08, 1.85, 0.08, warn, x, 0.92, 0.25, -0.18);
+    });
+    [0.5, 1.0, 1.5].forEach((y) => addPart(0.95, 0.07, 0.14, warn, 0, y, -0.12));
+  } else if (type === "kesat") {
+    [0.12, 0.72, 1.32, 1.92, 2.42].forEach((y) => addPart(2.35, 0.08, 0.95, metal, 0, y, 0));
+    [[-1.12, -0.42], [1.12, -0.42], [-1.12, 0.42], [1.12, 0.42]].forEach(([x, z]) => {
+      addPart(0.09, 2.45, 0.09, metal, x, 1.225, z);
+    });
+  } else if (type === "xeday") {
+    addPart(1.0, 0.1, 0.9, metal, 0, 0.25, 0);
+    addPart(0.1, 1.35, 0.1, metal, -0.42, 0.92, -0.35);
+    addPart(0.1, 1.35, 0.1, metal, 0.42, 0.92, -0.35);
+  } else if (type === "dochuachay") {
+    addPart(1.15, 1.3, 0.5, new THREE.MeshStandardMaterial({ color: 0x991b1b }), 0, 1.2, 0);
+  } else if (type === "bien") {
+    addPart(2.1, 0.65, 0.22, new THREE.MeshBasicMaterial({ color: 0x22c55e }), 0, 2.9, 0);
+  } else if (type === "canhbao") {
+    const b = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.25, 0.25, 1.2, 12),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309 })
+    );
+    b.position.y = 0.6;
+    g.add(b);
+  } else if (type === "hangrao") {
+    addPart(2.2, 0.16, 0.25, new THREE.MeshStandardMaterial({ color: 0xfacc15 }), 0, 0.95, 0);
+    [-0.95, 0.95].forEach((x) => addPart(0.14, 1.1, 0.14, metal, x, 0.55, 0));
+  } else {
+    addPart(1.4, 1.0, 1.0, wood, 0, 0.5, 0);
+  }
+
+  return g;
+}
+
+function addProp(scene, fileName, type, x, z, { w = 1.6, d = 1.0, rotY = 0, standable = false, standY = 1.15, blockWalk = true }) {
   const holder = new THREE.Group();
   scene.add(holder);
+
+  const applyFallback = () => {
+    const fb = makeFallbackProp(type);
+    fb.position.set(x, 0, z);
+    fb.rotation.y = rotY;
+    holder.add(fb);
+  };
 
   loadGLB(
     fileName,
@@ -86,13 +232,7 @@ function addProp(scene, fileName, x, z, { w = 1.6, d = 1.0, rotY = 0, standable 
       fitAndPlace(model, x, z, w, d, rotY);
       holder.add(model);
     },
-    () => {
-      if (!fallback) return;
-      const fb = fallback();
-      fb.position.set(x, 0, z);
-      fb.rotation.y = rotY;
-      holder.add(fb);
-    }
+    applyFallback
   );
 
   if (standable) {
@@ -180,12 +320,6 @@ function buildMaze6Rooms() {
 }
 
 function populateFurniture6Rooms(scene) {
-  const mkBox = (w, h, d, color) => () => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
-    m.position.y = h / 2;
-    return m;
-  };
-
   for (const room of ROOMS) {
     const br = room.gr * ROOM_R;
     const bc = room.gc * ROOM_C;
@@ -195,55 +329,52 @@ function populateFurniture6Rooms(scene) {
     const pD = gridToWorld(br + 2, bc + 6);
     const center = gridToWorld(br + 4, bc + 4);
 
-    // Đèn trần dùng chung cho mọi phòng
-    addProp(scene, "den.glb", center.x, center.z, { w: 1.8, d: 0.6, blockWalk: false });
+    addProp(scene, "den.glb", "den", center.x, center.z, { w: 1.8, d: 0.6, blockWalk: false });
 
     if (room.theme === "lobby") {
-      addProp(scene, "banletan.glb", pA.x, pA.z, { w: 2.8, d: 1.2, standable: true, standY: 1.25, fallback: mkBox(2.8, 1.2, 1.2, 0x8b5a2b) });
-      addProp(scene, "ghecho.glb", pB.x, pB.z, { w: 2.2, d: 0.8, standable: true, standY: 0.75, fallback: mkBox(2.2, 0.7, 0.8, 0x475569) });
-      addProp(scene, "chaucay.glb", pC.x, pC.z, { w: 1.0, d: 1.0, fallback: mkBox(1.0, 1.6, 1.0, 0x16a34a) });
-      addProp(scene, "thungrac.glb", pD.x, pD.z, { w: 0.7, d: 0.7, blockWalk: false, fallback: mkBox(0.7, 0.8, 0.7, 0x334155) });
-      addProp(scene, "dongho.glb", center.x, br + 1.2, { w: 0.9, d: 0.25, blockWalk: false });
+      addProp(scene, "banletan.glb", "banletan", pA.x, pA.z, { w: 2.8, d: 1.2, standable: true, standY: 1.22 });
+      addProp(scene, "ghecho.glb", "ghecho", pB.x, pB.z, { w: 2.2, d: 0.8, standable: true, standY: 0.72 });
+      addProp(scene, "chaucay.glb", "chaucay", pC.x, pC.z, { w: 1.0, d: 1.0 });
+      addProp(scene, "thungrac.glb", "thungrac", pD.x, pD.z, { w: 0.7, d: 0.7, blockWalk: false });
+      addProp(scene, "dongho.glb", "dongho", center.x, br + 1.2, { w: 0.9, d: 0.25, blockWalk: false });
     } else if (room.theme === "classroom") {
-      addProp(scene, "banco.glb", pA.x, pA.z, { w: 2.2, d: 1.1, standable: true, standY: 1.15, fallback: mkBox(2.2, 1.1, 1.1, 0x92400e) });
-      addProp(scene, "gheco.glb", pA.x, pA.z + 1.3, { w: 0.8, d: 0.8, blockWalk: false, fallback: mkBox(0.8, 0.9, 0.8, 0x334155) });
-      addProp(scene, "banghehs.glb", pB.x, pB.z, { w: 1.9, d: 1.3, standable: true, standY: 1.05, fallback: mkBox(1.9, 1.0, 1.3, 0xb45309) });
-      addProp(scene, "banghehs.glb", pC.x, pC.z, { w: 1.9, d: 1.3, standable: true, standY: 1.05, fallback: mkBox(1.9, 1.0, 1.3, 0xb45309) });
-      addProp(scene, "bangden.glb", center.x, br + 1.2, { w: 3.4, d: 0.25, blockWalk: false, fallback: mkBox(3.4, 1.4, 0.25, 0x064e3b) });
-      addProp(scene, "dongho.glb", pD.x, pD.z, { w: 0.8, d: 0.25, blockWalk: false });
-      addProp(scene, "thungrac.glb", pC.x + 1.6, pC.z, { w: 0.7, d: 0.7, blockWalk: false });
+      addProp(scene, "banco.glb", "banco", pA.x, pA.z, { w: 2.2, d: 1.1, standable: true, standY: 1.12 });
+      addProp(scene, "gheco.glb", "gheco", pA.x, pA.z + 1.3, { w: 0.8, d: 0.8, blockWalk: false });
+      addProp(scene, "banghehs.glb", "banghehs", pB.x, pB.z, { w: 1.9, d: 1.3, standable: true, standY: 1.02 });
+      addProp(scene, "banghehs.glb", "banghehs", pC.x, pC.z, { w: 1.9, d: 1.3, standable: true, standY: 1.02 });
+      addProp(scene, "bangden.glb", "bangden", center.x, br + 1.2, { w: 3.4, d: 0.25, blockWalk: false });
+      addProp(scene, "dongho.glb", "dongho", pD.x, pD.z, { w: 0.8, d: 0.25, blockWalk: false });
+      addProp(scene, "thungrac.glb", "thungrac", pC.x + 1.5, pC.z, { w: 0.7, d: 0.7, blockWalk: false });
     } else if (room.theme === "lab") {
-      addProp(scene, "banghemaytinh.glb", pA.x, pA.z, { w: 2.2, d: 1.5, standable: true, standY: 1.18, fallback: mkBox(2.2, 1.15, 1.5, 0x1e293b) });
-      addProp(scene, "banghemaytinh.glb", pB.x, pB.z, { w: 2.2, d: 1.5, standable: true, standY: 1.18, fallback: mkBox(2.2, 1.15, 1.5, 0x1e293b) });
-      addProp(scene, "banghemaytinh.glb", pC.x, pC.z, { w: 2.2, d: 1.5, standable: true, standY: 1.18, fallback: mkBox(2.2, 1.15, 1.5, 0x1e293b) });
-      addProp(scene, "ghecho.glb", pD.x, pD.z, { w: 2.0, d: 0.8, standable: true, standY: 0.75 });
-      addProp(scene, "thungrac.glb", pA.x + 1.6, pA.z, { w: 0.7, d: 0.7, blockWalk: false });
+      addProp(scene, "banghemaytinh.glb", "banghemaytinh", pA.x, pA.z, { w: 2.2, d: 1.5, standable: true, standY: 1.15 });
+      addProp(scene, "banghemaytinh.glb", "banghemaytinh", pB.x, pB.z, { w: 2.2, d: 1.5, standable: true, standY: 1.15 });
+      addProp(scene, "banghemaytinh.glb", "banghemaytinh", pC.x, pC.z, { w: 2.2, d: 1.5, standable: true, standY: 1.15 });
+      addProp(scene, "ghecho.glb", "ghecho", pD.x, pD.z, { w: 2.0, d: 0.8, standable: true, standY: 0.72 });
+      addProp(scene, "thungrac.glb", "thungrac", pA.x + 1.5, pA.z, { w: 0.7, d: 0.7, blockWalk: false });
     } else if (room.theme === "library") {
-      addProp(scene, "kesach.glb", pA.x, pA.z, { w: 2.4, d: 0.9, fallback: mkBox(2.4, 2.5, 0.9, 0x5c3a21) });
-      addProp(scene, "banthuvien.glb", pB.x, pB.z, { w: 2.6, d: 1.3, standable: true, standY: 1.18, fallback: mkBox(2.6, 1.15, 1.3, 0x78350f) });
-      addProp(scene, "ghebac.glb", pC.x, pC.z, { w: 1.1, d: 1.0, standable: true, standY: 0.9, fallback: mkBox(1.1, 0.9, 1.0, 0x9ca3af) });
-      addProp(scene, "chaucay.glb", pD.x, pD.z, { w: 1.0, d: 1.0 });
-      addProp(scene, "thungrac.glb", pB.x + 1.8, pB.z, { w: 0.7, d: 0.7, blockWalk: false });
+      addProp(scene, "kesach.glb", "kesach", pA.x, pA.z, { w: 2.4, d: 0.9 });
+      addProp(scene, "banthuvien.glb", "banthuvien", pB.x, pB.z, { w: 2.6, d: 1.3, standable: true, standY: 1.15 });
+      addProp(scene, "ghebac.glb", "ghebac", pC.x, pC.z, { w: 1.1, d: 1.0, standable: true, standY: 0.88 });
+      addProp(scene, "chaucay.glb", "chaucay", pD.x, pD.z, { w: 1.0, d: 1.0 });
+      addProp(scene, "thungrac.glb", "thungrac", pB.x + 1.7, pB.z, { w: 0.7, d: 0.7, blockWalk: false });
     } else if (room.theme === "storage") {
-      addProp(scene, "kesat.glb", pA.x, pA.z, { w: 2.4, d: 1.0, fallback: mkBox(2.4, 2.4, 1.0, 0x475569) });
-      addProp(scene, "thunggo.glb", pB.x, pB.z, { w: 1.4, d: 1.4, standable: true, standY: 1.25, fallback: mkBox(1.4, 1.25, 1.4, 0xa16207) });
-      addProp(scene, "thang.glb", pC.x, pC.z, { w: 1.2, d: 1.2, standable: true, standY: 1.65, fallback: mkBox(1.2, 1.65, 1.2, 0xd97706) });
-      addProp(scene, "xeday.glb", pD.x, pD.z, { w: 1.2, d: 1.0, blockWalk: false });
-      addProp(scene, "dochuachay.glb", center.x + 1.8, center.z, { w: 1.2, d: 0.6, blockWalk: false });
+      addProp(scene, "kesat.glb", "kesat", pA.x, pA.z, { w: 2.4, d: 1.0 });
+      addProp(scene, "thunggo.glb", "thunggo", pB.x, pB.z, { w: 1.4, d: 1.4, standable: true, standY: 1.24 });
+      addProp(scene, "thang.glb", "thang", pC.x, pC.z, { w: 1.2, d: 1.2, standable: true, standY: 1.55 });
+      addProp(scene, "xeday.glb", "xeday", pD.x, pD.z, { w: 1.2, d: 1.0, blockWalk: false });
+      addProp(scene, "dochuachay.glb", "dochuachay", center.x + 1.7, center.z, { w: 1.2, d: 0.6, blockWalk: false });
     } else if (room.theme === "exit") {
-      addProp(scene, "cuathoat.glb", exitPos.x, exitPos.z, { w: 3.0, d: 0.8, blockWalk: false, fallback: mkBox(3.0, 3.2, 0.8, 0x10b981) });
-      addProp(scene, "bien.glb", exitPos.x, exitPos.z + 1.5, { w: 2.2, d: 0.4, blockWalk: false });
-      addProp(scene, "canhbao.glb", pA.x, pA.z, { w: 0.8, d: 0.8, blockWalk: false });
-      addProp(scene, "hangrao.glb", pB.x, pB.z, { w: 2.2, d: 0.5, fallback: mkBox(2.2, 1.1, 0.5, 0xf59e0b) });
-      addProp(scene, "dochuachay.glb", pC.x, pC.z, { w: 1.2, d: 0.6, blockWalk: false });
-      addProp(scene, "xeday.glb", pD.x, pD.z, { w: 1.2, d: 1.0, blockWalk: false });
+      addProp(scene, "bien.glb", "bien", exitPos.x, exitPos.z, { w: 2.2, d: 0.4, blockWalk: false });
+      addProp(scene, "canhbao.glb", "canhbao", pA.x, pA.z, { w: 0.8, d: 0.8, blockWalk: false });
+      addProp(scene, "hangrao.glb", "hangrao", pB.x, pB.z, { w: 2.2, d: 0.5 });
+      addProp(scene, "dochuachay.glb", "dochuachay", pC.x, pC.z, { w: 1.2, d: 0.6, blockWalk: false });
+      addProp(scene, "xeday.glb", "xeday", pD.x, pD.z, { w: 1.2, d: 1.0, blockWalk: false });
     }
   }
 }
 
 function applyDoorVisualState(d) {
   if (!d.pivot) return;
-  // Cửa đã mở: xoay mở hẳn 95 độ; cửa chưa mở: đóng kín 0 độ
   d.pivot.rotation.y = d.locked ? 0 : Math.PI * 0.52;
 }
 
@@ -374,7 +505,6 @@ function initGameScene() {
 
   populateFurniture6Rooms(scene);
 
-  // Chìa khóa dùng key.glb
   for (const k of keys) {
     const holder = new THREE.Group();
     holder.position.set(k.x, 1.25, k.z);
@@ -396,7 +526,6 @@ function initGameScene() {
     k.holder = holder;
   }
 
-  // Cửa dùng cua.glb: cửa đã mở cho mở hẳn, cửa chưa mở đóng kín
   for (const d of doors) {
     const frame = new THREE.Group();
     frame.position.set(d.x, 0, d.z);
@@ -433,14 +562,12 @@ function initGameScene() {
     scene.add(frame);
   }
 
-  // SigMa Hưng (hien.png) khối 3D dày
   const mGeo = new THREE.BoxGeometry(1.85, 3.1, 0.95);
   const mSide = new THREE.MeshStandardMaterial({ color: 0x111827 });
   const mFace = new THREE.MeshStandardMaterial({ map: hienTex });
   monsterMesh = new THREE.Mesh(mGeo, [mSide, mSide, mSide, mSide, mFace, mFace]);
   scene.add(monsterMesh);
 
-  // Làn sóng sữa
   milkWaveMesh = new THREE.Mesh(
     new THREE.BoxGeometry(COLS * CELL, 1.0, ROWS * CELL),
     new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 })
@@ -559,7 +686,6 @@ function update(dt) {
   camera.rotation.order = "YXZ";
   camera.rotation.y = player.yaw;
 
-  // Nhặt chìa khóa (key.glb)
   for (const k of keys) {
     if (k.collected) continue;
     k.holder.rotation.y += dt * 2.5;
@@ -571,7 +697,6 @@ function update(dt) {
     }
   }
 
-  // Mở cửa khóa bằng chìa khóa (bấm F hoặc lại gần)
   for (const d of doors) {
     if (d.locked && player.keysCount > 0 && Math.hypot(player.x - d.x, player.z - d.z) < 2.9) {
       if (input["KeyF"] || Math.hypot(player.x - d.x, player.z - d.z) < 1.95) {
