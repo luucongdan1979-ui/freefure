@@ -22,6 +22,64 @@ html, body {
 
 .hidden { display: none !important; }
 
+/* Nhắc xoay ngang điện thoại */
+.rotate-hint {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: rgba(6, 10, 18, 0.94);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.rotate-box {
+  max-width: 340px;
+  width: 100%;
+  background: #111827;
+  border: 1px solid #38bdf8;
+  border-radius: 16px;
+  padding: 20px;
+  text-align: center;
+}
+
+.rotate-icon {
+  font-size: 38px;
+  color: #38bdf8;
+  margin-bottom: 8px;
+}
+
+.rotate-box h2 {
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+
+.rotate-box p {
+  font-size: 13px;
+  color: #cbd5e1;
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+
+.rotate-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.secondary-btn {
+  background: #1e293b;
+  color: #e2e8f0;
+  border: 1px solid #475569;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
 .milk-alert {
   position: fixed;
   inset: 0;
@@ -66,7 +124,7 @@ html, body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 12px 14px;
+  padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   z-index: 15;
 }
 
@@ -126,8 +184,8 @@ html, body {
 
 .joy-zone {
   position: fixed;
-  left: 16px;
-  bottom: 24px;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
   width: 132px;
   height: 132px;
   pointer-events: auto;
@@ -158,33 +216,38 @@ html, body {
   transform: translate(-50%, -50%);
 }
 
-/* Tắt vùng chặn riêng vì đã hỗ trợ vuốt toàn màn hình */
 .look-zone {
   display: none;
   pointer-events: none;
 }
 
+/* Cụm 3 nút hình tròn bên phải */
 .mobile-actions {
   position: fixed;
-  right: 16px;
-  bottom: 26px;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
   display: flex;
-  flex-direction: column;
+  align-items: flex-end;
   gap: 10px;
   pointer-events: auto;
   touch-action: none;
 }
 
 .m-btn {
-  width: 68px;
-  height: 50px;
-  border-radius: 14px;
-  border: 1.5px solid rgba(255, 255, 255, 0.28);
-  background: rgba(15, 23, 42, 0.78);
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.32);
+  background: rgba(15, 23, 42, 0.82);
   color: #f8fafc;
   font-weight: 800;
-  font-size: 13px;
+  font-size: 12px;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
 
 .m-btn.active {
@@ -192,18 +255,55 @@ html, body {
   border-color: #7dd3fc;
 }
 
-.m-jump {
-  background: rgba(22, 163, 74, 0.85);
-  height: 58px;
+.m-sprint {
+  background: rgba(234, 179, 8, 0.86);
+  color: #090d14;
 }
 
-@media (hover: none) and (pointer: coarse), (max-width: 720px) {
+.m-jump {
+  width: 72px;
+  height: 72px;
+  background: rgba(22, 163, 74, 0.9);
+  color: #ffffff;
+}
+
+@media (hover: none) and (pointer: coarse), (max-width: 900px) {
   .mobile-controls {
     display: block;
   }
 
   .hud-bottom {
     display: none;
+  }
+}
+
+/* Khi xoay ngang trên điện thoại, thu gọn cụm nút để chừa vùng vuốt giữa màn hình */
+@media (max-height: 500px) and (orientation: landscape) {
+  .joy-zone {
+    width: 116px;
+    height: 116px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .joy-base {
+    width: 104px;
+    height: 104px;
+  }
+
+  .mobile-actions {
+    gap: 8px;
+    bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  .m-btn {
+    width: 56px;
+    height: 56px;
+    font-size: 11px;
+  }
+
+  .m-jump {
+    width: 64px;
+    height: 64px;
   }
 }
 
