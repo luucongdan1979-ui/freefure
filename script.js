@@ -1168,3 +1168,4 @@ window.addEventListener("orientationchange", () => {
 initMonsterPreview();
 animate();
 initMobileControls();
+
