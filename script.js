@@ -1,35 +1,107 @@
 // =====================================================================
-// SIGMA HƯNG - 3D ESCAPE SCHOOL MAZE (1 MÀN = 10 PHÒNG MÊ CUNG + MODEL 3D)
+// SIGMA HƯNG - 1 MÀN MÊ CUNG 6 PHÒNG (FULL models/*.glb + TRẠNG THÁI CỬA)
 // =====================================================================
 
 const CELL = 4.8;
 const WALL_H = 4.2;
+const MODEL_DIR = "models/";
 
-// 10 phòng sắp xếp thành mê cung ziczac/nhánh nối (tọa độ lưới phòng [row, col])
 const ROOMS = [
   { id: 1, name: "Sảnh Chính",   theme: "lobby",     gr: 0, gc: 0, locked: false, hasKey: true,  isExit: false },
   { id: 2, name: "Phòng Học A",  theme: "classroom", gr: 0, gc: 1, locked: true,  hasKey: true,  isExit: false },
   { id: 3, name: "Phòng Tin 1",  theme: "lab",       gr: 0, gc: 2, locked: false, hasKey: true,  isExit: false },
   { id: 4, name: "Thư Viện",     theme: "library",   gr: 1, gc: 2, locked: true,  hasKey: true,  isExit: false },
-  { id: 5, name: "Hành Lang",    theme: "corridor",  gr: 1, gc: 1, locked: false, hasKey: false, isExit: false },
-  { id: 6, name: "Ký Túc Xá",    theme: "dorm",      gr: 1, gc: 0, locked: true,  hasKey: true,  isExit: false },
-  { id: 7, name: "Phòng Lab 2",  theme: "lab",       gr: 2, gc: 0, locked: false, hasKey: false, isExit: false },
-  { id: 8, name: "Căn Tin",      theme: "canteen",   gr: 2, gc: 1, locked: true,  hasKey: true,  isExit: false },
-  { id: 9, name: "Kho Thiết Bị", theme: "storage",   gr: 2, gc: 2, locked: false, hasKey: false, isExit: false },
-  { id: 10,"name":"Lối Thoát",   theme: "exit",      gr: 2, gc: 3, locked: true,  hasKey: false, isExit: true  },
+  { id: 5, name: "Kho Thiết Bị", theme: "storage",   gr: 1, gc: 1, locked: false, hasKey: false, isExit: false },
+  { id: 6, name: "Lối Thoát",    theme: "exit",      gr: 1, gc: 0, locked: true,  hasKey: false, isExit: true  },
 ];
 
 const ROOM_R = 8;
 const ROOM_C = 8;
-const ROWS = ROOM_R * 3;
-const COLS = ROOM_C * 4;
+const ROWS = ROOM_R * 2;
+const COLS = ROOM_C * 3;
 
 const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(1));
-const elevatedProps = []; // { minX, maxX, minZ, maxZ, topY }
-const propColliders = []; // { minX, maxX, minZ, maxZ, topY, blockWalk }
+const elevatedProps = [];
+const propColliders = [];
 const keys = [];
-const doors = [];
+const doors = []; // { roomId, locked, pivot, x, z, rotY }
 let exitPos = null;
+
+const gltfLoader = typeof THREE.GLTFLoader !== "undefined" ? new THREE.GLTFLoader() : null;
+const gltfCache = new Map();
+
+function loadGLB(fileName, onReady, fallbackFn) {
+  if (!gltfLoader) {
+    if (fallbackFn) fallbackFn();
+    return;
+  }
+  if (gltfCache.has(fileName)) {
+    const cached = gltfCache.get(fileName);
+    if (cached === "FAILED") {
+      if (fallbackFn) fallbackFn();
+      return;
+    }
+    onReady(cached.clone(true));
+    return;
+  }
+
+  gltfLoader.load(
+    MODEL_DIR + fileName,
+    (gltf) => {
+      gltfCache.set(fileName, gltf.scene);
+      onReady(gltf.scene.clone(true));
+    },
+    undefined,
+    () => {
+      gltfCache.set(fileName, "FAILED");
+      if (fallbackFn) fallbackFn();
+    }
+  );
+}
+
+function fitAndPlace(obj, x, z, targetW, targetD, rotY = 0) {
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const sx = size.x > 0.001 ? targetW / size.x : 1;
+  const sz = size.z > 0.001 ? targetD / size.z : 1;
+  const scale = Math.min(sx, sz);
+  obj.scale.multiplyScalar(scale);
+
+  const box2 = new THREE.Box3().setFromObject(obj);
+  const center = new THREE.Vector3();
+  box2.getCenter(center);
+
+  obj.position.set(x - center.x, -box2.min.y, z - center.z);
+  obj.rotation.y = rotY;
+}
+
+function addProp(scene, fileName, x, z, { w = 1.6, d = 1.0, rotY = 0, standable = false, standY = 1.15, blockWalk = true, fallback }) {
+  const holder = new THREE.Group();
+  scene.add(holder);
+
+  loadGLB(
+    fileName,
+    (model) => {
+      fitAndPlace(model, x, z, w, d, rotY);
+      holder.add(model);
+    },
+    () => {
+      if (!fallback) return;
+      const fb = fallback();
+      fb.position.set(x, 0, z);
+      fb.rotation.y = rotY;
+      holder.add(fb);
+    }
+  );
+
+  if (standable) {
+    elevatedProps.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, topY: standY });
+  }
+  if (blockWalk) {
+    propColliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, blockWalk: true });
+  }
+}
 
 function gridToWorld(r, c) {
   return {
@@ -45,34 +117,31 @@ function worldToGrid(x, z) {
   };
 }
 
-function buildMaze10Rooms() {
+function buildMaze6Rooms() {
   for (let r = 0; r < ROWS; r++) grid[r].fill(1);
   elevatedProps.length = 0;
   propColliders.length = 0;
   keys.length = 0;
   doors.length = 0;
 
-  const roomMap = new Map();
-
   for (const room of ROOMS) {
-    roomMap.set(`${room.gr},${room.gc}`, room);
     const br = room.gr * ROOM_R;
     const bc = room.gc * ROOM_C;
 
-    // Khoét sàn phòng
     for (let r = br + 1; r < br + ROOM_R - 1; r++) {
       for (let c = bc + 1; c < bc + ROOM_C - 1; c++) {
         grid[r][c] = 0;
       }
     }
 
-    // Vách ngăn mê cung phụ bên trong phòng (tạo ngã rẽ)
-    if (room.id % 2 === 1 && !room.isExit) {
-      grid[br + 2][bc + 4] = 1;
-      grid[br + 3][bc + 4] = 1;
-    } else if (!room.isExit) {
-      grid[br + 4][bc + 2] = 1;
-      grid[br + 4][bc + 3] = 1;
+    if (!room.isExit) {
+      if (room.id % 2 === 1) {
+        grid[br + 2][bc + 4] = 1;
+        grid[br + 3][bc + 4] = 1;
+      } else {
+        grid[br + 4][bc + 2] = 1;
+        grid[br + 4][bc + 3] = 1;
+      }
     }
 
     if (room.hasKey) {
@@ -84,209 +153,109 @@ function buildMaze10Rooms() {
     }
   }
 
-  // Nối cửa giữa các phòng liền kề theo thứ tự 1 -> 10
   for (let i = 0; i < ROOMS.length - 1; i++) {
     const a = ROOMS[i];
     const b = ROOMS[i + 1];
     const brA = a.gr * ROOM_R, bcA = a.gc * ROOM_C;
     const brB = b.gr * ROOM_R, bcB = b.gc * ROOM_C;
 
-    let dr, dc;
+    let dr, dc, rotY = 0;
     if (b.gc === a.gc + 1) {
-      dr = brA + 4;
-      dc = bcA + ROOM_C - 1;
-      grid[dr][dc] = 0;
-      grid[dr][bcB] = 0;
+      dr = brA + 4; dc = bcA + ROOM_C - 1;
+      grid[dr][dc] = 0; grid[dr][bcB] = 0;
+      rotY = Math.PI / 2;
     } else if (b.gc === a.gc - 1) {
-      dr = brA + 4;
-      dc = bcA;
-      grid[dr][dc] = 0;
-      grid[dr][bcB + ROOM_C - 1] = 0;
+      dr = brA + 4; dc = bcA;
+      grid[dr][dc] = 0; grid[dr][bcB + ROOM_C - 1] = 0;
+      rotY = Math.PI / 2;
     } else if (b.gr === a.gr + 1) {
-      dr = brA + ROOM_R - 1;
-      dc = bcA + 4;
-      grid[dr][dc] = 0;
-      grid[brB][dc] = 0;
+      dr = brA + ROOM_R - 1; dc = bcA + 4;
+      grid[dr][dc] = 0; grid[brB][dc] = 0;
+      rotY = 0;
     }
 
     const dp = gridToWorld(dr, dc);
-    doors.push({ roomId: b.id, locked: b.locked, x: dp.x, z: dp.z });
+    doors.push({ roomId: b.id, locked: b.locked, x: dp.x, z: dp.z, rotY, pivot: null });
   }
 }
 
-// =====================================================================
-// Nhóm hàm dựng Model 3D chi tiết (bàn ghế, máy tính, kệ sách, tủ đồ)
-// =====================================================================
-function createDeskWithComputer(scene, x, z, rotY = 0, withPC = true) {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  g.rotation.y = rotY;
+function populateFurniture6Rooms(scene) {
+  const mkBox = (w, h, d, color) => () => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
+    m.position.y = h / 2;
+    return m;
+  };
 
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.72 });
-  const metalMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.5, roughness: 0.4 });
-
-  // Mặt bàn (đứng được để né sữa)
-  const top = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.14, 1.05), woodMat);
-  top.position.y = 1.15;
-  g.add(top);
-
-  // 4 chân bàn
-  const legGeo = new THREE.BoxGeometry(0.1, 1.12, 0.1);
-  [[-0.95, -0.44], [0.95, -0.44], [-0.95, 0.44], [0.95, 0.44]].forEach(([lx, lz]) => {
-    const leg = new THREE.Mesh(legGeo, metalMat);
-    leg.position.set(lx, 0.56, lz);
-    g.add(leg);
-  });
-
-  if (withPC) {
-    // Chân đế + màn hình máy tính
-    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.22), metalMat);
-    stand.position.set(0, 1.25, -0.15);
-    g.add(stand);
-
-    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.26, 0.08), metalMat);
-    neck.position.set(0, 1.38, -0.15);
-    g.add(neck);
-
-    const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.58, 0.07), metalMat);
-    bezel.position.set(0, 1.72, -0.15);
-    g.add(bezel);
-
-    const screen = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.86, 0.48),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
-    );
-    screen.position.set(0, 1.72, -0.11);
-    g.add(screen);
-
-    // Bàn phím + Case CPU
-    const kb = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.04, 0.2), metalMat);
-    kb.position.set(0, 1.24, 0.22);
-    g.add(kb);
-
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.52, 0.48), metalMat);
-    tower.position.set(0.76, 1.48, -0.12);
-    g.add(tower);
-  }
-
-  // Ghế tựa phía sau bàn
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.09, 0.62), woodMat);
-  seat.position.set(0, 0.62, 0.95);
-  g.add(seat);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.62, 0.08), woodMat);
-  back.position.set(0, 0.95, 1.23);
-  g.add(back);
-
-  scene.add(g);
-
-  // Đăng ký mặt bàn làm vật kê cao né sữa
-  elevatedProps.push({
-    minX: x - 1.05, maxX: x + 1.05,
-    minZ: z - 0.55, maxZ: z + 0.55,
-    topY: 1.22,
-  });
-  propColliders.push({
-    minX: x - 1.05, maxX: x + 1.05,
-    minZ: z - 0.55, maxZ: z + 0.55,
-    topY: 1.22,
-    blockWalk: false,
-  });
-}
-
-function createBookshelf(scene, x, z, rotY = 0) {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  g.rotation.y = rotY;
-
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.8 });
-  const sideGeo = new THREE.BoxGeometry(0.12, 2.5, 0.75);
-  const lSide = new THREE.Mesh(sideGeo, frameMat); lSide.position.set(-1.05, 1.25, 0);
-  const rSide = new THREE.Mesh(sideGeo, frameMat); rSide.position.set(1.05, 1.25, 0);
-  g.add(lSide, rSide);
-
-  const bookColors = [0xef4444, 0x3b82f6, 0x22c55e, 0xeab308, 0xa855f7];
-  [0.15, 0.85, 1.55, 2.25].forEach((sy, idx) => {
-    const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.22, 0.09, 0.75), frameMat);
-    shelf.position.y = sy;
-    g.add(shelf);
-
-    if (idx < 3) {
-      for (let b = -0.82; b <= 0.82; b += 0.24) {
-        const book = new THREE.Mesh(
-          new THREE.BoxGeometry(0.18, 0.44, 0.42),
-          new THREE.MeshStandardMaterial({ color: bookColors[(idx + Math.abs(Math.round(b * 10))) % bookColors.length] })
-        );
-        book.position.set(b, sy + 0.26, 0);
-        g.add(book);
-      }
-    }
-  });
-
-  scene.add(g);
-  propColliders.push({
-    minX: x - 1.15, maxX: x + 1.15,
-    minZ: z - 0.5, maxZ: z + 0.5,
-    topY: 2.5,
-    blockWalk: true,
-  });
-}
-
-function createLockerCabinet(scene, x, z) {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(1.5, 1.35, 0.85),
-    new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.4, roughness: 0.5 })
-  );
-  body.position.y = 0.675;
-  g.add(body);
-
-  // Tay nắm tủ
-  const handleMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8 });
-  [-0.38, 0.38].forEach((hx) => {
-    const h = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.08), handleMat);
-    h.position.set(hx, 0.85, 0.45);
-    g.add(h);
-  });
-
-  scene.add(g);
-  elevatedProps.push({ minX: x - 0.78, maxX: x + 0.78, minZ: z - 0.45, maxZ: z + 0.45, topY: 1.35 });
-  propColliders.push({ minX: x - 0.78, maxX: x + 0.78, minZ: z - 0.45, maxZ: z + 0.45, topY: 1.35, blockWalk: false });
-}
-
-function populateRoomFurniture(scene) {
   for (const room of ROOMS) {
-    const center = gridToWorld(room.gr * ROOM_R + 4, room.gc * ROOM_C + 4);
-    const p1 = gridToWorld(room.gr * ROOM_R + 2, room.gc * ROOM_C + 2);
-    const p2 = gridToWorld(room.gr * ROOM_R + 5, room.gc * ROOM_C + 5);
+    const br = room.gr * ROOM_R;
+    const bc = room.gc * ROOM_C;
+    const pA = gridToWorld(br + 2, bc + 2);
+    const pB = gridToWorld(br + 5, bc + 2);
+    const pC = gridToWorld(br + 5, bc + 5);
+    const pD = gridToWorld(br + 2, bc + 6);
+    const center = gridToWorld(br + 4, bc + 4);
 
-    if (room.theme === "lab") {
-      createDeskWithComputer(scene, p1.x, p1.z, 0, true);
-      createDeskWithComputer(scene, center.x - 2.2, center.z + 1.5, Math.PI / 2, true);
-    } else if (room.theme === "library") {
-      createBookshelf(scene, p1.x, p1.z, 0);
-      createDeskWithComputer(scene, center.x, center.z, 0, false);
+    // Đèn trần dùng chung cho mọi phòng
+    addProp(scene, "den.glb", center.x, center.z, { w: 1.8, d: 0.6, blockWalk: false });
+
+    if (room.theme === "lobby") {
+      addProp(scene, "banletan.glb", pA.x, pA.z, { w: 2.8, d: 1.2, standable: true, standY: 1.25, fallback: mkBox(2.8, 1.2, 1.2, 0x8b5a2b) });
+      addProp(scene, "ghecho.glb", pB.x, pB.z, { w: 2.2, d: 0.8, standable: true, standY: 0.75, fallback: mkBox(2.2, 0.7, 0.8, 0x475569) });
+      addProp(scene, "chaucay.glb", pC.x, pC.z, { w: 1.0, d: 1.0, fallback: mkBox(1.0, 1.6, 1.0, 0x16a34a) });
+      addProp(scene, "thungrac.glb", pD.x, pD.z, { w: 0.7, d: 0.7, blockWalk: false, fallback: mkBox(0.7, 0.8, 0.7, 0x334155) });
+      addProp(scene, "dongho.glb", center.x, br + 1.2, { w: 0.9, d: 0.25, blockWalk: false });
     } else if (room.theme === "classroom") {
-      createDeskWithComputer(scene, p1.x, p1.z, 0, false);
-      createLockerCabinet(scene, p2.x, p2.z);
-    } else {
-      createLockerCabinet(scene, p1.x, p1.z);
-      createDeskWithComputer(scene, p2.x, p2.z, Math.PI, false);
+      addProp(scene, "banco.glb", pA.x, pA.z, { w: 2.2, d: 1.1, standable: true, standY: 1.15, fallback: mkBox(2.2, 1.1, 1.1, 0x92400e) });
+      addProp(scene, "gheco.glb", pA.x, pA.z + 1.3, { w: 0.8, d: 0.8, blockWalk: false, fallback: mkBox(0.8, 0.9, 0.8, 0x334155) });
+      addProp(scene, "banghehs.glb", pB.x, pB.z, { w: 1.9, d: 1.3, standable: true, standY: 1.05, fallback: mkBox(1.9, 1.0, 1.3, 0xb45309) });
+      addProp(scene, "banghehs.glb", pC.x, pC.z, { w: 1.9, d: 1.3, standable: true, standY: 1.05, fallback: mkBox(1.9, 1.0, 1.3, 0xb45309) });
+      addProp(scene, "bangden.glb", center.x, br + 1.2, { w: 3.4, d: 0.25, blockWalk: false, fallback: mkBox(3.4, 1.4, 0.25, 0x064e3b) });
+      addProp(scene, "dongho.glb", pD.x, pD.z, { w: 0.8, d: 0.25, blockWalk: false });
+      addProp(scene, "thungrac.glb", pC.x + 1.6, pC.z, { w: 0.7, d: 0.7, blockWalk: false });
+    } else if (room.theme === "lab") {
+      addProp(scene, "banghemaytinh.glb", pA.x, pA.z, { w: 2.2, d: 1.5, standable: true, standY: 1.18, fallback: mkBox(2.2, 1.15, 1.5, 0x1e293b) });
+      addProp(scene, "banghemaytinh.glb", pB.x, pB.z, { w: 2.2, d: 1.5, standable: true, standY: 1.18, fallback: mkBox(2.2, 1.15, 1.5, 0x1e293b) });
+      addProp(scene, "banghemaytinh.glb", pC.x, pC.z, { w: 2.2, d: 1.5, standable: true, standY: 1.18, fallback: mkBox(2.2, 1.15, 1.5, 0x1e293b) });
+      addProp(scene, "ghecho.glb", pD.x, pD.z, { w: 2.0, d: 0.8, standable: true, standY: 0.75 });
+      addProp(scene, "thungrac.glb", pA.x + 1.6, pA.z, { w: 0.7, d: 0.7, blockWalk: false });
+    } else if (room.theme === "library") {
+      addProp(scene, "kesach.glb", pA.x, pA.z, { w: 2.4, d: 0.9, fallback: mkBox(2.4, 2.5, 0.9, 0x5c3a21) });
+      addProp(scene, "banthuvien.glb", pB.x, pB.z, { w: 2.6, d: 1.3, standable: true, standY: 1.18, fallback: mkBox(2.6, 1.15, 1.3, 0x78350f) });
+      addProp(scene, "ghebac.glb", pC.x, pC.z, { w: 1.1, d: 1.0, standable: true, standY: 0.9, fallback: mkBox(1.1, 0.9, 1.0, 0x9ca3af) });
+      addProp(scene, "chaucay.glb", pD.x, pD.z, { w: 1.0, d: 1.0 });
+      addProp(scene, "thungrac.glb", pB.x + 1.8, pB.z, { w: 0.7, d: 0.7, blockWalk: false });
+    } else if (room.theme === "storage") {
+      addProp(scene, "kesat.glb", pA.x, pA.z, { w: 2.4, d: 1.0, fallback: mkBox(2.4, 2.4, 1.0, 0x475569) });
+      addProp(scene, "thunggo.glb", pB.x, pB.z, { w: 1.4, d: 1.4, standable: true, standY: 1.25, fallback: mkBox(1.4, 1.25, 1.4, 0xa16207) });
+      addProp(scene, "thang.glb", pC.x, pC.z, { w: 1.2, d: 1.2, standable: true, standY: 1.65, fallback: mkBox(1.2, 1.65, 1.2, 0xd97706) });
+      addProp(scene, "xeday.glb", pD.x, pD.z, { w: 1.2, d: 1.0, blockWalk: false });
+      addProp(scene, "dochuachay.glb", center.x + 1.8, center.z, { w: 1.2, d: 0.6, blockWalk: false });
+    } else if (room.theme === "exit") {
+      addProp(scene, "cuathoat.glb", exitPos.x, exitPos.z, { w: 3.0, d: 0.8, blockWalk: false, fallback: mkBox(3.0, 3.2, 0.8, 0x10b981) });
+      addProp(scene, "bien.glb", exitPos.x, exitPos.z + 1.5, { w: 2.2, d: 0.4, blockWalk: false });
+      addProp(scene, "canhbao.glb", pA.x, pA.z, { w: 0.8, d: 0.8, blockWalk: false });
+      addProp(scene, "hangrao.glb", pB.x, pB.z, { w: 2.2, d: 0.5, fallback: mkBox(2.2, 1.1, 0.5, 0xf59e0b) });
+      addProp(scene, "dochuachay.glb", pC.x, pC.z, { w: 1.2, d: 0.6, blockWalk: false });
+      addProp(scene, "xeday.glb", pD.x, pD.z, { w: 1.2, d: 1.0, blockWalk: false });
     }
   }
 }
 
+function applyDoorVisualState(d) {
+  if (!d.pivot) return;
+  // Cửa đã mở: xoay mở hẳn 95 độ; cửa chưa mở: đóng kín 0 độ
+  d.pivot.rotation.y = d.locked ? 0 : Math.PI * 0.52;
+}
+
 // =====================================================================
-// Scene & Game Loop
+// Scene & Loop
 // =====================================================================
 let scene, camera, renderer, monsterMesh, milkWaveMesh;
-let selectedRoomId = 1;
 let gameRunning = false;
 let lastTime = performance.now();
 
-const loader = new THREE.TextureLoader();
-const hienTex = loader.load("hien.png");
+const texLoader = new THREE.TextureLoader();
+const hienTex = texLoader.load("hien.png");
 
 const player = {
   x: 0, y: 1.65, z: 0, vy: 0, yaw: 0,
@@ -325,25 +294,6 @@ function showToast(msg) {
   showToast._t = setTimeout(() => toastEl.classList.add("hidden"), 2400);
 }
 
-function renderRoomMenu() {
-  const container = document.getElementById("room-grid");
-  container.innerHTML = "";
-  ROOMS.forEach((r) => {
-    const card = document.createElement("div");
-    card.className = `room-card ${r.id === selectedRoomId ? "selected" : ""}`;
-    card.innerHTML = `
-      <div class="num">PHÒNG ${r.id}</div>
-      <div class="title">${r.name}</div>
-      <div class="tag">${r.locked ? "🔒 Có khóa" : "🔓 Mở"} ${r.isExit ? "• 🚪 Thoát" : ""}</div>
-    `;
-    card.addEventListener("click", () => {
-      selectedRoomId = r.id;
-      renderRoomMenu();
-    });
-    container.appendChild(card);
-  });
-}
-
 document.querySelectorAll(".tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
@@ -378,13 +328,13 @@ function initMonsterPreview() {
 }
 
 function initGameScene() {
-  buildMaze10Rooms();
+  buildMaze6Rooms();
 
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0b101b);
   scene.fog = new THREE.FogExp2(0x0b101b, 0.026);
 
-  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 200);
+  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 220);
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
   const container = document.getElementById("game-container");
@@ -396,7 +346,6 @@ function initGameScene() {
   dir.position.set(30, 50, 30);
   scene.add(dir);
 
-  // Sàn gạch trường học
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(COLS * CELL, ROWS * CELL),
     new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.82 })
@@ -404,7 +353,6 @@ function initGameScene() {
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
 
-  // Tường + chân tường
   const wallGeo = new THREE.BoxGeometry(CELL, WALL_H, CELL);
   const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
   const trimGeo = new THREE.BoxGeometry(CELL * 1.01, 0.25, CELL * 1.01);
@@ -424,42 +372,65 @@ function initGameScene() {
     }
   }
 
-  populateRoomFurniture(scene);
+  populateFurniture6Rooms(scene);
 
-  // Chìa khóa
+  // Chìa khóa dùng key.glb
   for (const k of keys) {
-    const mesh = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.45),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e })
+    const holder = new THREE.Group();
+    holder.position.set(k.x, 1.25, k.z);
+    scene.add(holder);
+    loadGLB(
+      "key.glb",
+      (model) => {
+        model.scale.setScalar(0.6);
+        holder.add(model);
+      },
+      () => {
+        const m = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.45),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e })
+        );
+        holder.add(m);
+      }
     );
-    mesh.position.set(k.x, 1.35, k.z);
-    scene.add(mesh);
-    k.mesh = mesh;
+    k.holder = holder;
   }
 
-  // Cửa khóa
+  // Cửa dùng cua.glb: cửa đã mở cho mở hẳn, cửa chưa mở đóng kín
   for (const d of doors) {
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(CELL * 0.9, WALL_H * 0.88, 0.55),
-      new THREE.MeshStandardMaterial({
-        color: d.locked ? 0xef4444 : 0x22c55e,
-        transparent: true,
-        opacity: d.locked ? 0.82 : 0.22,
-      })
-    );
-    mesh.position.set(d.x, WALL_H / 2, d.z);
-    scene.add(mesh);
-    d.mesh = mesh;
-  }
+    const frame = new THREE.Group();
+    frame.position.set(d.x, 0, d.z);
+    frame.rotation.y = d.rotY;
 
-  // Cổng EXIT phát sáng
-  if (exitPos) {
-    const exitFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(3.2, 3.6, 0.6),
-      new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669 })
+    const pivot = new THREE.Group();
+    pivot.position.set(-1.3, 0, 0);
+    frame.add(pivot);
+
+    loadGLB(
+      "cua.glb",
+      (model) => {
+        const box = new THREE.Box3().setFromObject(model);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const scale = Math.min(2.6 / Math.max(0.01, size.x), 3.3 / Math.max(0.01, size.y));
+        model.scale.multiplyScalar(scale);
+        const box2 = new THREE.Box3().setFromObject(model);
+        model.position.set(1.3 - (box2.min.x + box2.max.x) / 2, -box2.min.y, 0);
+        pivot.add(model);
+      },
+      () => {
+        const leaf = new THREE.Mesh(
+          new THREE.BoxGeometry(2.6, 3.3, 0.25),
+          new THREE.MeshStandardMaterial({ color: d.locked ? 0xef4444 : 0x22c55e })
+        );
+        leaf.position.set(1.3, 1.65, 0);
+        pivot.add(leaf);
+      }
     );
-    exitFrame.position.set(exitPos.x, 1.8, exitPos.z);
-    scene.add(exitFrame);
+
+    d.pivot = pivot;
+    applyDoorVisualState(d);
+    scene.add(frame);
   }
 
   // SigMa Hưng (hien.png) khối 3D dày
@@ -477,12 +448,11 @@ function initGameScene() {
   milkWaveMesh.position.set(0, -5, 0);
   scene.add(milkWaveMesh);
 
-  const startRoom = ROOMS.find((r) => r.id === selectedRoomId) || ROOMS[0];
-  const sp = gridToWorld(startRoom.gr * ROOM_R + 4, startRoom.gc * ROOM_C + 2);
+  const sp = gridToWorld(4, 2);
   player.x = sp.x; player.z = sp.z; player.y = 1.65; player.vy = 0;
   player.hp = 100; player.keysCount = 0;
 
-  const mp = gridToWorld(Math.min(ROWS - 2, startRoom.gr * ROOM_R + 6), Math.min(COLS - 2, startRoom.gc * ROOM_C + 6));
+  const mp = gridToWorld(6, 6);
   monster.x = mp.x; monster.z = mp.z; monster.y = 1.6;
   monster.skillTimer = 7.0; monster.milkActiveTimer = 0;
 
@@ -505,11 +475,11 @@ function isBlocked(x, z) {
   if (g.r < 0 || g.c < 0 || g.r >= ROWS || g.c >= COLS) return true;
   if (grid[g.r][g.c] === 1) return true;
   for (const d of doors) {
-    if (d.locked && Math.hypot(x - d.x, z - d.z) < 1.6) return true;
+    if (d.locked && Math.hypot(x - d.x, z - d.z) < 1.8) return true;
   }
   for (const p of propColliders) {
     if (!p.blockWalk) continue;
-    if (x >= p.minX - 0.45 && x <= p.maxX + 0.45 && z >= p.minZ - 0.45 && z <= p.maxZ + 0.45) return true;
+    if (x >= p.minX - 0.35 && x <= p.maxX + 0.35 && z >= p.minZ - 0.35 && z <= p.maxZ + 0.35) return true;
   }
   return false;
 }
@@ -523,7 +493,7 @@ function triggerMilkSkill() {
 
   monster.milkActiveTimer = 5.0;
   monster.milkTickTimer = 0;
-  showToast("SigMa Hưng PHUN SỮA! Nhảy lên bàn/tủ ngay!");
+  showToast("SigMa Hưng PHUN SỮA! Nhảy lên bàn/tủ/bậc ngay!");
 }
 
 function updateHud() {
@@ -589,29 +559,32 @@ function update(dt) {
   camera.rotation.order = "YXZ";
   camera.rotation.y = player.yaw;
 
+  // Nhặt chìa khóa (key.glb)
   for (const k of keys) {
     if (k.collected) continue;
-    k.mesh.rotation.y += dt * 2.5;
+    k.holder.rotation.y += dt * 2.5;
     if (Math.hypot(player.x - k.x, player.z - k.z) < 2.2) {
       k.collected = true;
-      k.mesh.visible = false;
+      k.holder.visible = false;
       player.keysCount++;
       showToast(`Đã nhặt chìa khóa Phòng ${k.roomId}!`);
     }
   }
 
+  // Mở cửa khóa bằng chìa khóa (bấm F hoặc lại gần)
   for (const d of doors) {
-    if (d.locked && player.keysCount > 0 && Math.hypot(player.x - d.x, player.z - d.z) < 2.7) {
-      d.locked = false;
-      player.keysCount--;
-      d.mesh.material.color.setHex(0x22c55e);
-      d.mesh.material.opacity = 0.22;
-      showToast(`Đã mở khóa cửa Phòng ${d.roomId}!`);
+    if (d.locked && player.keysCount > 0 && Math.hypot(player.x - d.x, player.z - d.z) < 2.9) {
+      if (input["KeyF"] || Math.hypot(player.x - d.x, player.z - d.z) < 1.95) {
+        d.locked = false;
+        player.keysCount--;
+        applyDoorVisualState(d);
+        showToast(`Đã mở khóa cửa Phòng ${d.roomId}!`);
+      }
     }
   }
 
   if (exitPos && Math.hypot(player.x - exitPos.x, player.z - exitPos.z) < 2.6) {
-    endGame(true, "Bạn đã vượt qua mê cung 10 phòng và thoát khỏi SigMa Hưng!");
+    endGame(true, "Bạn đã vượt qua Màn 1 (6 phòng) và thoát khỏi SigMa Hưng!");
     return;
   }
 
@@ -627,10 +600,10 @@ function update(dt) {
     monster.milkTickTimer += dt;
     if (monster.milkTickTimer >= 1.0) {
       monster.milkTickTimer -= 1.0;
-      const onProp = getPropHeightAt(player.x, player.z) >= 1.0 && player.y >= 2.55;
+      const onProp = getPropHeightAt(player.x, player.z) >= 0.75 && player.y >= 2.35;
       if (!onProp) {
         player.hp -= 5;
-        showToast("Dính sóng sữa! -5 HP (đứng trên bàn/tủ để né)");
+        showToast("Dính sóng sữa! -5 HP (đứng trên bàn/tủ/bậc để né)");
       }
     }
   } else {
@@ -687,6 +660,5 @@ window.addEventListener("mousemove", (e) => {
   prevX = e.clientX;
 });
 
-renderRoomMenu();
 initMonsterPreview();
 animate();
