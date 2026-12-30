@@ -10,18 +10,18 @@
 <body>
   <div id="game-container"></div>
 
-  <!-- Hiệu ứng hộp sữa highup.png cảnh báo 1 giây -->
+  <!-- Cảnh báo tuyệt chiêu Phun Sữa (1s) -->
   <div id="milk-alert" class="milk-alert hidden">
     <img src="highup.png" alt="HighUp Milk" />
     <span>SIGMA HƯNG DÙNG: PHUN SỮA!</span>
   </div>
 
-  <!-- HUD khi vào game -->
+  <!-- HUD -->
   <div id="hud" class="hidden">
     <div class="hud-top">
       <div class="hud-card">❤️ Máu: <span id="hp-val">100</span></div>
       <div class="hud-card">🔑 Chìa khóa: <span id="keys-val">0</span> / <span id="keys-total">0</span></div>
-      <div class="hud-card">🏫 Phòng: <span id="room-name">Phòng 1</span> (<span id="room-index">1</span>/10)</div>
+      <div class="hud-card">🏫 Phòng: <span id="room-name">Sảnh Chính</span> (<span id="room-index">1</span>/10)</div>
       <div class="hud-card" id="milk-status">🌊 Sữa: Yên tĩnh</div>
     </div>
     <div id="toast" class="toast hidden"></div>
@@ -43,24 +43,22 @@
   <div id="menu-screen" class="overlay">
     <div class="menu-box">
       <header class="menu-header">
-        <h1>SIGMA HƯNG — ESCAPE 10 PHÒNG</h1>
-        <p>Chủ đề Trường học • Leo lên bàn/bục/tủ khi <strong>Phun Sữa</strong> dâng lên • Thu thập chìa khóa mở cửa thoát.</p>
+        <h1>SIGMA HƯNG — MÊ CUNG 10 PHÒNG 3D</h1>
+        <p>1 màn gồm 10 phòng nối thành mê cung có nội thất chi tiết (bàn ghế, máy tính, kệ sách, tủ đồ). Leo lên mặt bàn/bục khi <strong>Phun Sữa</strong> dâng lên.</p>
       </header>
 
       <div class="menu-tabs">
-        <button class="tab-btn active" data-tab="levels">1. Chọn màn chơi</button>
+        <button class="tab-btn active" data-tab="levels">1. Chọn điểm xuất phát</button>
         <button class="tab-btn" data-tab="monster">2. Thông tin quái vật</button>
       </div>
 
-      <!-- Tab 1: Chọn màn chơi -->
       <div id="tab-levels" class="tab-content active">
         <div id="room-grid" class="room-grid"></div>
         <div class="menu-actions">
-          <button id="btn-play" class="primary-btn">Bắt đầu từ phòng đã chọn</button>
+          <button id="btn-play" class="primary-btn">Vào mê cung 10 phòng</button>
         </div>
       </div>
 
-      <!-- Tab 2: Thông tin quái vật -->
       <div id="tab-monster" class="tab-content">
         <div class="monster-info-layout">
           <div class="monster-preview-wrap">
@@ -70,12 +68,12 @@
 
           <div class="monster-details">
             <h2>SigMa Hưng</h2>
-            <p class="desc">Kẻ săn đuổi trong khu trường học 10 phòng. Tốc độ chạy mặc định nhanh hơn người chơi — bạn phải tận dụng góc cua, Shift và vật kê cao.</p>
+            <p class="desc">Kẻ săn đuổi trong khu trường học 10 phòng. Tốc độ chạy mặc định nhanh hơn người chơi — hãy tận dụng Shift, góc cua và nội thất cao.</p>
 
             <ul class="stats">
               <li><strong>Tốc độ:</strong> Nhanh hơn người chơi (cần Shift để bứt tốc)</li>
               <li><strong>Sát thương chạm:</strong> Hạ gục ngay nếu áp sát</li>
-              <li><strong>Điểm yếu:</strong> Đứng trên bàn/bục/tủ khi ngập sữa</li>
+              <li><strong>Điểm yếu:</strong> Đứng trên bàn giáo viên / bục / tủ khi ngập sữa</li>
             </ul>
 
             <div class="skill-card">
