@@ -2,73 +2,108 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Đại Chiến Nhẫn Giả: Naruto vs Sasuke</title>
-  <link rel="stylesheet" href="./style.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SigMa Hưng - 3D Escape School Maze</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
-  <div class="game-wrap">
-    <canvas id="game" width="960" height="540"></canvas>
+  <div id="game-container"></div>
 
-    <div class="hud">
-      <div class="bar-box">
-        <div class="name"><span id="p1-name">NARUTO (P1)</span><span id="p1-hp-txt">100</span></div>
-        <div class="hp-track"><div class="hp-fill" id="p1-hp"></div></div>
-        <div class="chakra-track"><div class="chakra-fill" id="p1-chakra"></div></div>
-      </div>
-      <div class="timer" id="timer">99</div>
-      <div class="bar-box right">
-        <div class="name"><span id="bot-name">SASUKE (BOT)</span><span id="bot-hp-txt">100</span></div>
-        <div class="hp-track"><div class="hp-fill sasuke" id="bot-hp"></div></div>
-        <div class="chakra-track"><div class="chakra-fill" id="bot-chakra"></div></div>
-      </div>
+  <!-- Hiệu ứng hộp sữa highup.png cảnh báo 1 giây -->
+  <div id="milk-alert" class="milk-alert hidden">
+    <img src="highup.png" alt="HighUp Milk" />
+    <span>SIGMA HƯNG DÙNG: PHUN SỮA!</span>
+  </div>
+
+  <!-- HUD khi vào game -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-card">❤️ Máu: <span id="hp-val">100</span></div>
+      <div class="hud-card">🔑 Chìa khóa: <span id="keys-val">0</span> / <span id="keys-total">0</span></div>
+      <div class="hud-card">🏫 Phòng: <span id="room-name">Phòng 1</span> (<span id="room-index">1</span>/10)</div>
+      <div class="hud-card" id="milk-status">🌊 Sữa: Yên tĩnh</div>
     </div>
-
-    <div class="skill-banner" id="skill-banner">ĐẠI RASENGAN!</div>
-
-    <div class="top-tools">
-      <button class="mini-btn" id="sound-btn" onclick="toggleSound()">Âm thanh: BẬT</button>
-      <button class="mini-btn" onclick="openPicker()">Đổi nhân vật</button>
-    </div>
-
-    <div class="controls-bar">
-      <div class="dpad">
-        <div></div>
-        <button class="btn d-btn" onpointerdown="setTouch('up',true)" onpointerup="setTouch('up',false)" onpointerleave="setTouch('up',false)">▲</button>
-        <div></div>
-        <button class="btn d-btn" onpointerdown="setTouch('left',true)" onpointerup="setTouch('left',false)" onpointerleave="setTouch('left',false)">◀</button>
-        <button class="btn d-btn" onpointerdown="setTouch('dash',true)" onpointerup="setTouch('dash',false)" onpointerleave="setTouch('dash',false)">Lướt</button>
-        <button class="btn d-btn" onpointerdown="setTouch('right',true)" onpointerup="setTouch('right',false)" onpointerleave="setTouch('right',false)">▶</button>
-      </div>
-      <div class="skills">
-        <button class="btn" id="btn-atk" onclick="useSkill(player,'atk')"><span class="key">J</span>Combo</button>
-        <button class="btn" id="btn-s1" onclick="useSkill(player,'s1')"><span class="key">U</span><span id="lbl-s1">Chiêu 1</span><span class="cd-tag" id="cd-s1"></span></button>
-        <button class="btn" id="btn-s2" onclick="useSkill(player,'s2')"><span class="key">I</span><span id="lbl-s2">Chiêu 2</span><span class="cd-tag" id="cd-s2"></span></button>
-        <button class="btn ulti" id="btn-ulti" onclick="useSkill(player,'ulti')"><span class="key">O</span><span id="lbl-ulti">ULTI</span><span class="cd-tag" id="cd-ulti"></span></button>
-      </div>
-    </div>
-
-    <div class="overlay" id="overlay">
-      <h1 id="overlay-title">ĐẠI CHIẾN NHẪN GIẢ</h1>
-      <p id="overlay-sub" class="overlay-sub">Chọn nhân vật thời trẻ để đấu với Bot tại Làng Lá</p>
-      <div class="char-picker" id="picker-cards">
-        <div class="char-card" onclick="startMatch('naruto')">
-          <h3>Naruto Uzumaki</h3>
-          <p>• Chiêu 1: Ảnh Phân Thân<br>• Chiêu 2: Phi Tiêu Chakra<br>• Ulti: Đại Rasengan (Cutscene)</p>
-        </div>
-        <div class="char-card" onclick="startMatch('sasuke')">
-          <h3>Sasuke Uchiha</h3>
-          <p>• Chiêu 1: Hào Hỏa Cầu<br>• Chiêu 2: Sư Tử Liên Đạn<br>• Ulti: Chidori (Cutscene)</p>
-        </div>
-      </div>
-      <button class="btn ulti hidden" id="retry-btn" onclick="restartMatch()">Đấu lại</button>
+    <div id="toast" class="toast hidden"></div>
+    <div class="crosshair">+</div>
+    <div class="hud-bottom">
+      <span>WASD: Di chuyển</span>
+      <span>•</span>
+      <span>Shift: Chạy nhanh</span>
+      <span>•</span>
+      <span>Space: Nhảy lên bàn/bục</span>
+      <span>•</span>
+      <span>Kéo chuột / Q-E: Xoay</span>
+      <span>•</span>
+      <span>F: Nhặt chìa / Mở cửa</span>
     </div>
   </div>
 
-  <div class="hint">
-    Di chuyển: <b>A/D</b> hoặc <b>←/→</b> • Nhảy: <b>W/↑/Space</b> • Lướt: <b>L</b> • Combo: <b>J</b> • Chiêu 1: <b>U</b> • Chiêu 2: <b>I</b> • Ulti: <b>O</b>
+  <!-- Menu chính -->
+  <div id="menu-screen" class="overlay">
+    <div class="menu-box">
+      <header class="menu-header">
+        <h1>SIGMA HƯNG — ESCAPE 10 PHÒNG</h1>
+        <p>Chủ đề Trường học • Leo lên bàn/bục/tủ khi <strong>Phun Sữa</strong> dâng lên • Thu thập chìa khóa mở cửa thoát.</p>
+      </header>
+
+      <div class="menu-tabs">
+        <button class="tab-btn active" data-tab="levels">1. Chọn màn chơi</button>
+        <button class="tab-btn" data-tab="monster">2. Thông tin quái vật</button>
+      </div>
+
+      <!-- Tab 1: Chọn màn chơi -->
+      <div id="tab-levels" class="tab-content active">
+        <div id="room-grid" class="room-grid"></div>
+        <div class="menu-actions">
+          <button id="btn-play" class="primary-btn">Bắt đầu từ phòng đã chọn</button>
+        </div>
+      </div>
+
+      <!-- Tab 2: Thông tin quái vật -->
+      <div id="tab-monster" class="tab-content">
+        <div class="monster-info-layout">
+          <div class="monster-preview-wrap">
+            <div id="monster-3d-preview"></div>
+            <small>Khối 3D dày — SigMa Hưng (hien.png)</small>
+          </div>
+
+          <div class="monster-details">
+            <h2>SigMa Hưng</h2>
+            <p class="desc">Kẻ săn đuổi trong khu trường học 10 phòng. Tốc độ chạy mặc định nhanh hơn người chơi — bạn phải tận dụng góc cua, Shift và vật kê cao.</p>
+
+            <ul class="stats">
+              <li><strong>Tốc độ:</strong> Nhanh hơn người chơi (cần Shift để bứt tốc)</li>
+              <li><strong>Sát thương chạm:</strong> Hạ gục ngay nếu áp sát</li>
+              <li><strong>Điểm yếu:</strong> Đứng trên bàn/bục/tủ khi ngập sữa</li>
+            </ul>
+
+            <div class="skill-card">
+              <div class="skill-icon-circle">
+                <img src="highup.png" alt="HighUp Skill" />
+              </div>
+              <div>
+                <div class="skill-title">Tuyệt chiêu: Phun Sữa</div>
+                <p class="skill-desc">
+                  Hiện hộp <strong>highup.png</strong> phóng to rồi mờ dần trong <strong>1s</strong>, sau đó tạo làn sóng sữa kéo dài <strong>5s</strong>. Đứng dưới sàn trừ <strong>5 máu/s</strong>; đứng trên vật kê cao sẽ an toàn.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <script src="./script.js" defer></script>
+  <!-- Màn hình kết thúc -->
+  <div id="end-screen" class="overlay hidden">
+    <div class="end-box">
+      <h1 id="end-title">Kết thúc</h1>
+      <p id="end-desc"></p>
+      <button id="btn-back-menu" class="primary-btn">Về Menu</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
 </body>
 </html>
