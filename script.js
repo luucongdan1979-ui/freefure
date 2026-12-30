@@ -6,7 +6,7 @@ const CELL = 4.8;
 const WALL_H = 4.2;
 const MODEL_DIR = "models/";
 
-// Bật map.glb làm map chính; các món khác vẫn an toàn qua AVAILABLE_GLB
+// Đặt thành false nếu tạm chưa upload models/map.glb lên host để tránh 404
 const USE_GLB_MODELS = true;
 const AVAILABLE_GLB = new Set(["map.glb"]);
 
@@ -463,7 +463,7 @@ const touchState = {
 const rotateHintEl = document.getElementById("rotate-hint");
 
 function isTouchDevice() {
-  return window.matchMedia("(hover: none) and (pointer: coarse)").matches || window.innerWidth <= 900;
+  return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
 }
 
 function isPortrait() {
