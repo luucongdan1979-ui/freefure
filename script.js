@@ -1,9 +1,10 @@
 // =====================================================================
-// SIGMA HƯNG - 1 MÀN MÊ CUNG 6 PHÒNG (NO-GLB + DETAILED 3D ARCHITECTURE)
+// SIGMA HƯNG - 1 MÀN MÊ CUNG 6 PHÒNG (NO-GLB + SEALED DOORS + 10S MILK + POINTER LOCK)
 // =====================================================================
 
 const CELL = 4.8;
 const WALL_H = 4.2;
+const PLAYER_EYE_H = 1.65;
 const MODEL_DIR = "models/";
 
 // Giữ tắt để không báo 404 khi chưa có file GLB trên host
@@ -32,6 +33,7 @@ const ROOM_R = 8;
 const ROOM_C = 8;
 const ROWS = ROOM_R * 2;
 const COLS = ROOM_C * 3;
+const MILK_COOLDOWN = 10.0;
 
 const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(1));
 const elevatedProps = [];
@@ -65,7 +67,6 @@ function makeTileTexture(baseHex, lineHex, accentHex) {
   ctx.moveTo(0, 128); ctx.lineTo(256, 128);
   ctx.stroke();
 
-  // Điểm nhấn nhỏ ở góc gạch
   ctx.fillStyle = "#" + accentHex.toString(16).padStart(6, "0");
   ctx.globalAlpha = 0.22;
   ctx.fillRect(122, 122, 12, 12);
@@ -315,6 +316,16 @@ function makeDetailedProp(type) {
   } else if (type === "denthothat") {
     const sign = addPart(1.55, 0.44, 0.18, new THREE.MeshBasicMaterial({ color: 0x16a34a }), 0, 2.86, 0);
     animatedMeshes.push({ mesh: sign, type: "pulse" });
+  } else if (type === "tuhoso") {
+    addPart(1.3, 1.85, 0.68, metal, 0, 0.925, 0);
+    [0.42, 0.88, 1.34, 1.72].forEach((y) => {
+      addPart(1.16, 0.32, 0.06, darkMetal, 0, y, 0.35);
+      addPart(0.28, 0.05, 0.05, new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.8 }), 0, y, 0.39);
+    });
+  } else if (type === "manhinhphu") {
+    addPart(1.45, 0.82, 0.1, darkMetal, 0, 2.25, 0);
+    addPart(1.34, 0.72, 0.04, new THREE.MeshBasicMaterial({ color: 0x0ea5e9 }), 0, 2.25, 0.05);
+    addPart(0.12, 0.5, 0.12, metal, 0, 1.65, -0.02);
   } else {
     addPart(1.4, 1.0, 1.0, wood, 0, 0.5, 0);
   }
@@ -418,7 +429,7 @@ function buildMaze6Rooms() {
     }
 
     const dp = gridToWorld(dr, dc);
-    doors.push({ roomId: b.id, locked: b.locked, x: dp.x, z: dp.z, rotY, pivot: null });
+    doors.push({ roomId: b.id, locked: b.locked, x: dp.x, z: dp.z, rotY, pivot: null, statusMat: null });
   }
 }
 
@@ -439,7 +450,6 @@ function buildStylishRooms(scene) {
     floorMesh.position.set(center.x, 0.01, center.z);
     scene.add(floorMesh);
 
-    // Trần nhà + dầm ngang tạo cảm giác phòng 3D kín
     const ceiling = new THREE.Mesh(
       new THREE.PlaneGeometry(roomW, roomD),
       new THREE.MeshStandardMaterial({ color: theme.ceiling, roughness: 0.9, side: THREE.DoubleSide })
@@ -545,17 +555,20 @@ function populateFurniture6Rooms(scene) {
     if (room.theme === "lobby") {
       addProp(scene, "tham.glb", "tham", center.x, center.z + 1.2, { w: 2.9, d: 1.9, blockWalk: false });
       addProp(scene, "banletan.glb", "banletan", pA.x, pA.z, { w: 2.9, d: 1.2, standable: true, standY: 1.24 });
+      addProp(scene, "tuhoso.glb", "tuhoso", pA.x - 1.5, pA.z - 0.9, { w: 1.3, d: 0.7 });
       addProp(scene, "ghecho.glb", "ghecho", pB.x, pB.z, { w: 2.3, d: 0.8, standable: true, standY: 0.72 });
       addProp(scene, "chaucay.glb", "chaucay", pC.x, pC.z, { w: 1.0, d: 1.0 });
+      addProp(scene, "chaucay.glb", "chaucay", pB.x + 1.4, pB.z + 0.9, { w: 0.9, d: 0.9 });
       addProp(scene, "cotden.glb", "cotden", pD.x - 1.2, pD.z, { w: 0.6, d: 0.6 });
       addProp(scene, "thungrac.glb", "thungrac", pD.x, pD.z, { w: 0.7, d: 0.7, blockWalk: false });
       addProp(scene, "dongho.glb", "dongho", center.x, br + 1.2, { w: 0.9, d: 0.25, blockWalk: false });
     } else if (room.theme === "classroom") {
       addProp(scene, "banco.glb", "banco", pA.x, pA.z, { w: 2.3, d: 1.1, standable: true, standY: 1.16 });
-      addProp(scene, "gheco.glb", "gheco", pA.x, pA.z + 1.3, { w: 0.8, d: 0.8, blockWalk: false });
+      addProp(scene, "gheco.glb", "gheco", pA.x, pA.z + 1.3, { w: 0.9, d: 0.9, standable: true, standY: 0.62 });
       addProp(scene, "banghehs.glb", "banghehs", pB.x, pB.z, { w: 1.9, d: 1.3, standable: true, standY: 1.04 });
       addProp(scene, "banghehs.glb", "banghehs", pC.x, pC.z, { w: 1.9, d: 1.3, standable: true, standY: 1.04 });
       addProp(scene, "kesach.glb", "kesach", pD.x, pD.z, { w: 2.1, d: 0.8 });
+      addProp(scene, "tuhoso.glb", "tuhoso", pB.x - 1.4, pB.z, { w: 1.2, d: 0.7 });
       addProp(scene, "bangden.glb", "bangden", center.x, br + 1.2, { w: 3.5, d: 0.25, blockWalk: false });
       addProp(scene, "dongho.glb", "dongho", pD.x, pD.z - 1.2, { w: 0.8, d: 0.25, blockWalk: false });
       addProp(scene, "thungrac.glb", "thungrac", pC.x + 1.5, pC.z, { w: 0.7, d: 0.7, blockWalk: false });
@@ -564,10 +577,13 @@ function populateFurniture6Rooms(scene) {
       addProp(scene, "banghemaytinh.glb", "banghemaytinh", pB.x, pB.z, { w: 2.2, d: 1.5, standable: true, standY: 1.18 });
       addProp(scene, "banghemaytinh.glb", "banghemaytinh", pC.x, pC.z, { w: 2.2, d: 1.5, standable: true, standY: 1.18 });
       addProp(scene, "serverrack.glb", "serverrack", pD.x, pD.z, { w: 1.3, d: 1.05 });
+      addProp(scene, "serverrack.glb", "serverrack", pD.x, pD.z + 1.45, { w: 1.3, d: 1.05 });
+      addProp(scene, "manhinhphu.glb", "manhinhphu", center.x, br + 1.25, { w: 1.5, d: 0.25, blockWalk: false });
       addProp(scene, "ghecho.glb", "ghecho", pD.x - 1.5, pD.z, { w: 2.0, d: 0.8, standable: true, standY: 0.72 });
       addProp(scene, "thungrac.glb", "thungrac", pA.x + 1.5, pA.z, { w: 0.7, d: 0.7, blockWalk: false });
     } else if (room.theme === "library") {
       addProp(scene, "kesach.glb", "kesach", pA.x, pA.z, { w: 2.4, d: 0.9 });
+      addProp(scene, "kesach.glb", "kesach", pA.x + 2.5, pA.z, { w: 2.4, d: 0.9, rotY: Math.PI });
       addProp(scene, "banthuvien.glb", "banthuvien", pB.x, pB.z, { w: 2.65, d: 1.3, standable: true, standY: 1.18 });
       addProp(scene, "denban.glb", "denban", pB.x, pB.z, { w: 0.5, d: 0.5, blockWalk: false });
       addProp(scene, "ghebac.glb", "ghebac", pC.x, pC.z, { w: 1.1, d: 1.0, standable: true, standY: 0.9 });
@@ -579,6 +595,7 @@ function populateFurniture6Rooms(scene) {
       addProp(scene, "pallet.glb", "pallet", pA.x + 1.8, pA.z, { w: 1.85, d: 1.4, standable: true, standY: 1.04 });
       addProp(scene, "thunggo.glb", "thunggo", pB.x, pB.z, { w: 1.4, d: 1.4, standable: true, standY: 1.26 });
       addProp(scene, "thungphi.glb", "thungphi", pB.x + 1.3, pB.z, { w: 1.0, d: 1.0, standable: true, standY: 1.2 });
+      addProp(scene, "thungphi.glb", "thungphi", pC.x + 1.3, pC.z - 0.8, { w: 1.0, d: 1.0, standable: true, standY: 1.2 });
       addProp(scene, "thang.glb", "thang", pC.x, pC.z, { w: 1.2, d: 1.2, standable: true, standY: 1.56 });
       addProp(scene, "xeday.glb", "xeday", pD.x, pD.z, { w: 1.2, d: 1.0, blockWalk: false });
       addProp(scene, "dochuachay.glb", "dochuachay", center.x + 1.7, center.z, { w: 1.2, d: 0.6, blockWalk: false });
@@ -587,31 +604,149 @@ function populateFurniture6Rooms(scene) {
       addProp(scene, "denthothat.glb", "denthothat", exitPos.x, exitPos.z - 1.4, { w: 1.6, d: 0.3, blockWalk: false });
       addProp(scene, "canhbao.glb", "canhbao", pA.x, pA.z, { w: 0.8, d: 0.8, blockWalk: false });
       addProp(scene, "hangrao.glb", "hangrao", pB.x, pB.z, { w: 2.25, d: 0.5 });
+      addProp(scene, "cotden.glb", "cotden", pD.x, pD.z, { w: 0.6, d: 0.6 });
       addProp(scene, "dochuachay.glb", "dochuachay", pC.x, pC.z, { w: 1.2, d: 0.6, blockWalk: false });
-      addProp(scene, "xeday.glb", "xeday", pD.x, pD.z, { w: 1.2, d: 1.0, blockWalk: false });
+      addProp(scene, "xeday.glb", "xeday", pD.x - 1.3, pD.z, { w: 1.2, d: 1.0, blockWalk: false });
     }
   }
+}
+
+function buildSealedDoorFrame(d, theme) {
+  const frame = new THREE.Group();
+  frame.position.set(d.x, 0, d.z);
+  frame.rotation.y = d.rotY;
+
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.4 });
+  const sealMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.9 });
+  const fillerMat = new THREE.MeshStandardMaterial({ color: theme.wall, roughness: 0.82 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: theme.trim, roughness: 0.6 });
+  const handleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.22 });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0369a1,
+    emissiveIntensity: 0.35,
+    transparent: true,
+    opacity: 0.55,
+    roughness: 0.15,
+  });
+  const statusMat = new THREE.MeshBasicMaterial({ color: d.locked ? 0xef4444 : 0x22c55e });
+
+  const openW = 2.52;
+  const openH = 3.36;
+
+  const sideFillW = (CELL - openW) / 2 + 0.18;
+  [-1, 1].forEach((side) => {
+    const filler = new THREE.Mesh(new THREE.BoxGeometry(sideFillW, WALL_H, CELL * 1.02), fillerMat);
+    filler.position.set(side * (openW / 2 + sideFillW / 2 - 0.08), WALL_H / 2, 0);
+    frame.add(filler);
+
+    const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.18, openH + 0.14, 0.72), frameMat);
+    jamb.position.set(side * (openW / 2 + 0.05), (openH + 0.14) / 2, 0);
+    frame.add(jamb);
+
+    const seal = new THREE.Mesh(new THREE.BoxGeometry(0.06, openH + 0.02, 0.34), sealMat);
+    seal.position.set(side * (openW / 2 - 0.01), openH / 2, 0);
+    frame.add(seal);
+  });
+
+  const headerH = WALL_H - openH + 0.08;
+  const header = new THREE.Mesh(new THREE.BoxGeometry(CELL * 1.04, headerH, CELL * 1.02), fillerMat);
+  header.position.set(0, openH + headerH / 2 - 0.04, 0);
+  frame.add(header);
+
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(openW + 0.36, 0.2, 0.76), frameMat);
+  lintel.position.set(0, openH + 0.06, 0);
+  frame.add(lintel);
+
+  const topSeal = new THREE.Mesh(new THREE.BoxGeometry(openW + 0.04, 0.06, 0.34), sealMat);
+  topSeal.position.set(0, openH - 0.02, 0);
+  frame.add(topSeal);
+
+  const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.14, 0.82), statusMat);
+  beacon.position.set(0, openH + 0.2, 0);
+  frame.add(beacon);
+
+  const threshold = new THREE.Mesh(new THREE.BoxGeometry(openW + 0.26, 0.06, 0.74), frameMat);
+  threshold.position.set(0, 0.03, 0);
+  frame.add(threshold);
+
+  const pivot = new THREE.Group();
+  pivot.position.set(-openW / 2, 0, 0);
+  frame.add(pivot);
+
+  const leafW = openW + 0.02;
+  const leafH = openH;
+  const leaf = new THREE.Mesh(
+    new THREE.BoxGeometry(leafW, leafH, 0.28),
+    new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.35, roughness: 0.5 })
+  );
+  leaf.position.set(leafW / 2 - 0.01, leafH / 2, 0);
+  pivot.add(leaf);
+
+  [-0.15, 0.15].forEach((zOff) => {
+    const outerPanel = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.34, leafH - 0.4, 0.04), trimMat);
+    outerPanel.position.set(leafW / 2 - 0.01, leafH / 2, zOff);
+    pivot.add(outerPanel);
+
+    const upperFrame = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.62, 1.2, 0.05), frameMat);
+    upperFrame.position.set(leafW / 2 - 0.01, 2.28, zOff);
+    pivot.add(upperFrame);
+
+    const windowPane = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.92, 0.88, 0.06), glassMat);
+    windowPane.position.set(leafW / 2 - 0.01, 2.28, zOff);
+    pivot.add(windowPane);
+
+    const lowerPanel = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.62, 1.0, 0.05), frameMat);
+    lowerPanel.position.set(leafW / 2 - 0.01, 0.92, zOff);
+    pivot.add(lowerPanel);
+  });
+
+  [0.55, 1.65, 2.75].forEach((y) => {
+    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.22, 10), handleMat);
+    hinge.position.set(0.02, y, 0.16);
+    pivot.add(hinge);
+  });
+
+  [-0.2, 0.2].forEach((zOff) => {
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.46, 0.05), frameMat);
+    plate.position.set(leafW - 0.3, 1.48, zOff);
+    pivot.add(plate);
+
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.08), handleMat);
+    handle.position.set(leafW - 0.38, 1.54, zOff + (zOff > 0 ? 0.05 : -0.05));
+    pivot.add(handle);
+  });
+
+  d.pivot = pivot;
+  d.statusMat = statusMat;
+  applyDoorVisualState(d);
+  return frame;
 }
 
 function applyDoorVisualState(d) {
   if (!d.pivot) return;
   d.pivot.rotation.y = d.locked ? 0 : Math.PI * 0.52;
+  if (d.statusMat) {
+    d.statusMat.color.setHex(d.locked ? 0xef4444 : 0x22c55e);
+  }
 }
 
 // =====================================================================
-// Scene, Orientation, Mobile Controls & Loop
+// Scene, Pointer Lock, Orientation, Mobile Controls & Loop
 // =====================================================================
 let scene, camera, renderer, monsterMesh, milkWaveMesh;
 let gameRunning = false;
+let pointerLocked = false;
 let lastTime = performance.now();
 let animClock = 0;
 let dismissRotateHint = false;
+let previewResizeFn = null;
 
 const texLoader = new THREE.TextureLoader();
 const hienTex = texLoader.load("hien.png");
 
 const player = {
-  x: 0, y: 1.65, z: 0, vy: 0, yaw: 0, pitch: 0,
+  x: 0, y: PLAYER_EYE_H, z: 0, vy: 0, yaw: 0, pitch: 0,
   hp: 100, keysCount: 0, grounded: true,
   baseSpeed: 5.5, sprintSpeed: 8.9,
 };
@@ -619,7 +754,7 @@ const player = {
 const monster = {
   x: 0, y: 1.6, z: 0,
   speed: 6.25,
-  skillTimer: 7.5,
+  skillTimer: MILK_COOLDOWN,
   milkActiveTimer: 0,
   milkTickTimer: 0,
 };
@@ -640,6 +775,7 @@ const touchState = {
 };
 
 const rotateHintEl = document.getElementById("rotate-hint");
+const canvasEl = () => renderer && renderer.domElement;
 
 function isTouchDevice() {
   return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
@@ -648,6 +784,42 @@ function isTouchDevice() {
 function isPortrait() {
   return window.innerHeight > window.innerWidth * 1.05;
 }
+
+function isPointerLockSupported() {
+  const el = canvasEl();
+  return Boolean(el && el.requestPointerLock && !isTouchDevice());
+}
+
+function requestGamePointerLock() {
+  if (!gameRunning || !isPointerLockSupported()) return;
+  try {
+    canvasEl().requestPointerLock();
+  } catch (_) {}
+}
+
+function releaseGamePointerLock() {
+  try {
+    if (document.pointerLockElement && document.exitPointerLock) {
+      document.exitPointerLock();
+    }
+  } catch (_) {}
+}
+
+function syncCrosshair() {
+  const ch = document.getElementById("crosshair");
+  if (!ch) return;
+  ch.classList.toggle("hidden", !(gameRunning && pointerLocked));
+}
+
+document.addEventListener("pointerlockchange", () => {
+  pointerLocked = Boolean(document.pointerLockElement && document.pointerLockElement === canvasEl());
+  syncCrosshair();
+});
+
+document.addEventListener("pointerlockerror", () => {
+  pointerLocked = false;
+  syncCrosshair();
+});
 
 async function requestLandscapeLock() {
   try {
@@ -812,30 +984,72 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
     document.querySelectorAll(".tab-content").forEach((c) => c.classList.remove("active"));
     btn.classList.add("active");
     document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+    if (btn.dataset.tab === "monster" && previewResizeFn) {
+      setTimeout(previewResizeFn, 30);
+    }
   });
 });
 
 function initMonsterPreview() {
   const wrap = document.getElementById("monster-3d-preview");
   if (!wrap) return;
+
   const pScene = new THREE.Scene();
-  const pCam = new THREE.PerspectiveCamera(45, wrap.clientWidth / Math.max(1, wrap.clientHeight), 0.1, 50);
-  pCam.position.set(0, 0.2, 4.4);
+  const w0 = wrap.clientWidth || 480;
+  const h0 = wrap.clientHeight || 240;
+
+  const pCam = new THREE.PerspectiveCamera(42, w0 / h0, 0.1, 50);
+  pCam.position.set(0, 0.25, 4.6);
+
   const pRen = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  pRen.setSize(wrap.clientWidth, wrap.clientHeight);
+  pRen.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  pRen.setSize(w0, h0);
   wrap.innerHTML = "";
   wrap.appendChild(pRen.domElement);
 
-  pScene.add(new THREE.AmbientLight(0xffffff, 1.1));
+  pScene.add(new THREE.AmbientLight(0xffffff, 1.0));
+  const keyLight = new THREE.DirectionalLight(0xe0f2fe, 1.15);
+  keyLight.position.set(3, 4, 5);
+  pScene.add(keyLight);
+
+  const rimLight = new THREE.PointLight(0x38bdf8, 0.9, 12);
+  rimLight.position.set(-2.5, 1.5, -2.5);
+  pScene.add(rimLight);
+
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.15, 1.28, 0.18, 32),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.35 })
+  );
+  base.position.y = -1.38;
+  pScene.add(base);
+
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1.16, 0.04, 12, 40),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -1.28;
+  pScene.add(ring);
+
   const geo = new THREE.BoxGeometry(1.75, 2.55, 0.85);
-  const sideMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
-  const faceMat = new THREE.MeshStandardMaterial({ map: hienTex });
+  const sideMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.3 });
+  const faceMat = new THREE.MeshStandardMaterial({ map: hienTex, roughness: 0.45 });
   const slab = new THREE.Mesh(geo, [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat]);
   pScene.add(slab);
 
+  previewResizeFn = () => {
+    const w = wrap.clientWidth;
+    const h = wrap.clientHeight;
+    if (!w || !h) return;
+    pCam.aspect = w / h;
+    pCam.updateProjectionMatrix();
+    pRen.setSize(w, h);
+  };
+
   (function loop() {
     requestAnimationFrame(loop);
-    slab.rotation.y += 0.015;
+    slab.rotation.y += 0.016;
+    slab.position.y = Math.sin(performance.now() * 0.003) * 0.06;
     pRen.render(pScene, pCam);
   })();
 }
@@ -875,24 +1089,10 @@ function initGameScene() {
   }
 
   for (const d of doors) {
-    const frame = new THREE.Group();
-    frame.position.set(d.x, 0, d.z);
-    frame.rotation.y = d.rotY;
-
-    const pivot = new THREE.Group();
-    pivot.position.set(-1.3, 0, 0);
-    frame.add(pivot);
-
-    const leaf = new THREE.Mesh(
-      new THREE.BoxGeometry(2.6, 3.3, 0.25),
-      new THREE.MeshStandardMaterial({ color: d.locked ? 0xef4444 : 0x22c55e })
-    );
-    leaf.position.set(1.3, 1.65, 0);
-    pivot.add(leaf);
-
-    d.pivot = pivot;
-    applyDoorVisualState(d);
-    scene.add(frame);
+    const g = worldToGrid(d.x, d.z);
+    const room = getRoomAtGrid(g.r, g.c);
+    const theme = ROOM_THEMES[room.theme] || ROOM_THEMES.lobby;
+    scene.add(buildSealedDoorFrame(d, theme));
   }
 
   const mGeo = new THREE.BoxGeometry(1.85, 3.1, 0.95);
@@ -909,12 +1109,12 @@ function initGameScene() {
   scene.add(milkWaveMesh);
 
   const sp = gridToWorld(4, 2);
-  player.x = sp.x; player.z = sp.z; player.y = 1.65; player.vy = 0; player.pitch = 0;
+  player.x = sp.x; player.z = sp.z; player.y = PLAYER_EYE_H; player.vy = 0; player.pitch = 0;
   player.hp = 100; player.keysCount = 0;
 
   const mp = gridToWorld(6, 6);
   monster.x = mp.x; monster.z = mp.z; monster.y = 1.6;
-  monster.skillTimer = 7.0; monster.milkActiveTimer = 0;
+  monster.skillTimer = MILK_COOLDOWN; monster.milkActiveTimer = 0;
 
   keysTotalEl.textContent = keys.length;
   updateHud();
@@ -923,14 +1123,14 @@ function initGameScene() {
 function getPropHeightAt(x, z) {
   let h = 0;
   for (const p of elevatedProps) {
-    if (x >= p.minX - 0.35 && x <= p.maxX + 0.35 && z >= p.minZ - 0.35 && z <= p.maxZ + 0.35) {
+    if (x >= p.minX - 0.52 && x <= p.maxX + 0.52 && z >= p.minZ - 0.52 && z <= p.maxZ + 0.52) {
       if (p.topY > h) h = p.topY;
     }
   }
   return h;
 }
 
-function isBlocked(x, z) {
+function isBlocked(x, z, footY = 0) {
   const g = worldToGrid(x, z);
   if (g.r < 0 || g.c < 0 || g.r >= ROWS || g.c >= COLS) return true;
   if (grid[g.r][g.c] === 1) return true;
@@ -939,9 +1139,20 @@ function isBlocked(x, z) {
   }
   for (const p of propColliders) {
     if (!p.blockWalk) continue;
-    if (x >= p.minX - 0.35 && x <= p.maxX + 0.35 && z >= p.minZ - 0.35 && z <= p.maxZ + 0.35) return true;
+    if (x >= p.minX - 0.35 && x <= p.maxX + 0.35 && z >= p.minZ - 0.35 && z <= p.maxZ + 0.35) {
+      const elev = elevatedProps.find(
+        (e) => e.minX === p.minX && e.maxX === p.maxX && e.minZ === p.minZ && e.maxZ === p.maxZ
+      );
+      if (elev && footY >= elev.topY - 0.28) continue;
+      return true;
+    }
   }
   return false;
+}
+
+function moveWithSlide(entity, dx, dz, footY = 0) {
+  if (!isBlocked(entity.x + dx, entity.z, footY)) entity.x += dx;
+  if (!isBlocked(entity.x, entity.z + dz, footY)) entity.z += dz;
 }
 
 function triggerMilkSkill() {
@@ -963,13 +1174,18 @@ function updateHud() {
   const room = getRoomAtGrid(g.r, g.c);
   roomNameEl.textContent = room.name;
   roomIndexEl.textContent = room.id;
-  milkStatusEl.textContent = monster.milkActiveTimer > 0
-    ? `🥛 Sóng sữa: ${monster.milkActiveTimer.toFixed(1)}s (-5 HP/s)`
-    : "🌊 Sữa: Yên tĩnh";
+  if (monster.milkActiveTimer > 0) {
+    milkStatusEl.textContent = `🥛 Sóng sữa: ${monster.milkActiveTimer.toFixed(1)}s (-5 HP/s)`;
+  } else {
+    milkStatusEl.textContent = `🌊 Sữa: Chờ ${Math.max(0, monster.skillTimer).toFixed(1)}s`;
+  }
 }
 
 function endGame(won, msg) {
   gameRunning = false;
+  pointerLocked = false;
+  releaseGamePointerLock();
+  syncCrosshair();
   resetMobileInputs();
   syncRotateHint();
   hud.classList.add("hidden");
@@ -1010,25 +1226,26 @@ function update(dt) {
   if (input["KeyD"] || input["ArrowRight"]) s += 1;
   if (input["KeyA"] || input["ArrowLeft"]) s -= 1;
 
+  const currentFootY = Math.max(0, player.y - PLAYER_EYE_H);
   if (f || s) {
     const len = Math.hypot(f, s);
     f /= len; s /= len;
     const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
     const dx = (-sin * f + cos * s) * speed * dt;
     const dz = (-cos * f - sin * s) * speed * dt;
-    if (!isBlocked(player.x + dx, player.z)) player.x += dx;
-    if (!isBlocked(player.x, player.z + dz)) player.z += dz;
+    moveWithSlide(player, dx, dz, currentFootY);
   }
 
   const propTop = getPropHeightAt(player.x, player.z);
-  const eyeFloor = 1.65 + propTop;
+  const eyeFloor = PLAYER_EYE_H + propTop;
+  if (player.y > eyeFloor + 0.05) player.grounded = false;
   if (input["Space"] && player.grounded) {
-    player.vy = 7.0;
+    player.vy = 7.6;
     player.grounded = false;
   }
   player.vy -= 18 * dt;
   player.y += player.vy * dt;
-  if (player.y <= eyeFloor) {
+  if (player.y <= eyeFloor && player.vy <= 0) {
     player.y = eyeFloor;
     player.vy = 0;
     player.grounded = true;
@@ -1066,10 +1283,12 @@ function update(dt) {
     return;
   }
 
-  monster.skillTimer -= dt;
-  if (monster.skillTimer <= 0 && monster.milkActiveTimer <= 0) {
-    triggerMilkSkill();
-    monster.skillTimer = 13.0;
+  if (monster.milkActiveTimer <= 0) {
+    monster.skillTimer -= dt;
+    if (monster.skillTimer <= 0) {
+      triggerMilkSkill();
+      monster.skillTimer = MILK_COOLDOWN;
+    }
   }
 
   if (monster.milkActiveTimer > 0) {
@@ -1078,7 +1297,7 @@ function update(dt) {
     monster.milkTickTimer += dt;
     if (monster.milkTickTimer >= 1.0) {
       monster.milkTickTimer -= 1.0;
-      const onProp = getPropHeightAt(player.x, player.z) >= 0.75 && player.y >= 2.35;
+      const onProp = getPropHeightAt(player.x, player.z) >= 0.55 && player.y >= 2.15;
       if (!onProp) {
         player.hp -= 5;
         showToast("Dính sóng sữa! -5 HP (đứng trên bàn/tủ/bậc để né)");
@@ -1093,8 +1312,7 @@ function update(dt) {
   const distM = Math.hypot(dxm, dzm) || 1;
   const stepX = (dxm / distM) * monster.speed * dt;
   const stepZ = (dzm / distM) * monster.speed * dt;
-  if (!isBlocked(monster.x + stepX, monster.z)) monster.x += stepX;
-  if (!isBlocked(monster.x, monster.z + stepZ)) monster.z += stepZ;
+  moveWithSlide(monster, stepX, stepZ, 0);
 
   monsterMesh.position.set(monster.x, monster.y, monster.z);
   monsterMesh.lookAt(player.x, monster.y, player.z);
@@ -1124,8 +1342,11 @@ document.getElementById("btn-play").addEventListener("click", async () => {
   lastTime = performance.now();
   if (isTouchDevice()) {
     await requestLandscapeLock();
+  } else {
+    requestGamePointerLock();
   }
   syncRotateHint();
+  syncCrosshair();
 });
 
 document.getElementById("btn-try-landscape")?.addEventListener("click", async () => {
@@ -1139,22 +1360,40 @@ document.getElementById("btn-dismiss-rotate")?.addEventListener("click", () => {
 });
 
 document.getElementById("btn-back-menu").addEventListener("click", () => {
+  releaseGamePointerLock();
   endScreen.classList.add("hidden");
   menuScreen.classList.remove("hidden");
 });
 
 window.addEventListener("keydown", (e) => { input[e.code] = true; });
 window.addEventListener("keyup", (e) => { input[e.code] = false; });
-window.addEventListener("mousedown", (e) => { isDragging = true; prevX = e.clientX; });
+
+window.addEventListener("mousedown", (e) => {
+  if (!gameRunning || isTouchDevice()) return;
+  if (e.target && e.target.closest("button, .hud-top, .menu-card, #rotate-hint")) return;
+  isDragging = true;
+  prevX = e.clientX;
+  if (!pointerLocked) requestGamePointerLock();
+});
+
 window.addEventListener("mouseup", () => { isDragging = false; });
+
 window.addEventListener("mousemove", (e) => {
-  if (!gameRunning || !isDragging) return;
+  if (!gameRunning) return;
+  if (pointerLocked) {
+    const sens = 0.0024;
+    player.yaw -= e.movementX * sens;
+    player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch - e.movementY * sens));
+    return;
+  }
+  if (!isDragging) return;
   player.yaw -= (e.clientX - prevX) * 0.0055;
   prevX = e.clientX;
 });
 
 window.addEventListener("resize", () => {
   syncRotateHint();
+  if (previewResizeFn) previewResizeFn();
   if (!renderer || !camera) return;
   camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
   camera.updateProjectionMatrix();
@@ -1162,10 +1401,12 @@ window.addEventListener("resize", () => {
 });
 
 window.addEventListener("orientationchange", () => {
-  setTimeout(syncRotateHint, 180);
+  setTimeout(() => {
+    syncRotateHint();
+    if (previewResizeFn) previewResizeFn();
+  }, 180);
 });
 
 initMonsterPreview();
 animate();
 initMobileControls();
-
