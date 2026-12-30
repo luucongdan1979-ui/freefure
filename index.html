@@ -1,136 +1,192 @@
-<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>SigMa Hưng - 3D Escape Maze (6 Phòng)</title>
-  <link rel="stylesheet" href="style.css" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-</head>
-<body>
-  <div id="game-container"></div>
+// =====================================================================
+// BỔ SUNG / CHỈNH SỬA CHO SCRIPT.JS: POINTER LOCK + NHẢY LÊN ĐỒ VẬT
+// =====================================================================
 
-  <!-- Nhắc xoay ngang điện thoại khi đang ở màn hình dọc -->
-  <div id="rotate-hint" class="rotate-hint hidden">
-    <div class="rotate-box">
-      <div class="rotate-icon">↻</div>
-      <h2>Xoay ngang điện thoại để chơi</h2>
-      <p>Chế độ ngang giúp joystick trái, vuốt điều hướng và 3 nút tròn bên phải dễ bấm hơn.</p>
-      <div class="rotate-actions">
-        <button id="btn-try-landscape" class="primary-btn" type="button">Xoay ngang</button>
-        <button id="btn-dismiss-rotate" class="secondary-btn" type="button">Vẫn chơi</button>
-      </div>
-    </div>
-  </div>
+const PLAYER_EYE_H = 1.65;
+let pointerLocked = false;
+const canvasEl = () => renderer && renderer.domElement;
 
-  <!-- Cảnh báo tuyệt chiêu Phun Sữa (1s) -->
-  <div id="milk-alert" class="milk-alert hidden">
-    <img src="highup.png" alt="HighUp Milk" />
-    <span>SIGMA HƯNG DÙNG: PHUN SỮA!</span>
-  </div>
+function isPointerLockSupported() {
+  const el = canvasEl();
+  return Boolean(el && el.requestPointerLock && !isTouchDevice());
+}
 
-  <!-- HUD -->
-  <div id="hud" class="hidden">
-    <div class="hud-top">
-      <div class="hud-card">❤️ Máu: <span id="hp-val">100</span></div>
-      <div class="hud-card">🔑 Chìa khóa: <span id="keys-val">0</span> / <span id="keys-total">0</span></div>
-      <div class="hud-card">🏫 Phòng: <span id="room-name">Sảnh Chính</span> (<span id="room-index">1</span>/6)</div>
-      <div class="hud-card" id="milk-status">🌊 Sữa: Yên tĩnh</div>
-    </div>
-    <div id="toast" class="toast hidden"></div>
-    <div class="crosshair">+</div>
+function requestGamePointerLock() {
+  if (!gameRunning || !isPointerLockSupported()) return;
+  try {
+    canvasEl().requestPointerLock();
+  } catch (_) {}
+}
 
-    <!-- Điều khiển cảm ứng cho điện thoại -->
-    <div id="mobile-controls" class="mobile-controls" aria-hidden="true">
-      <div id="joy-zone" class="joy-zone">
-        <div id="joy-base" class="joy-base">
-          <div id="joy-knob" class="joy-knob"></div>
-        </div>
-      </div>
+function releaseGamePointerLock() {
+  try {
+    if (document.pointerLockElement && document.exitPointerLock) {
+      document.exitPointerLock();
+    }
+  } catch (_) {}
+}
 
-      <div id="look-zone" class="look-zone"></div>
+function syncCrosshair() {
+  const ch = document.getElementById("crosshair");
+  if (!ch) return;
+  ch.classList.toggle("hidden", !(gameRunning && pointerLocked));
+}
 
-      <div class="mobile-actions">
-        <button id="btn-sprint" class="m-btn m-sprint" type="button">Chạy</button>
-        <button id="btn-open" class="m-btn m-open" type="button">Mở (F)</button>
-        <button id="btn-jump" class="m-btn m-jump" type="button">Nhảy</button>
-      </div>
-    </div>
+document.addEventListener("pointerlockchange", () => {
+  pointerLocked = Boolean(document.pointerLockElement && document.pointerLockElement === canvasEl());
+  syncCrosshair();
+});
 
-    <div class="hud-bottom">
-      <span>WASD: Di chuyển</span>
-      <span>•</span>
-      <span>Shift: Chạy nhanh</span>
-      <span>•</span>
-      <span>Space: Nhảy lên bàn/tủ</span>
-      <span>•</span>
-      <span>Kéo chuột / Q-E: Xoay</span>
-      <span>•</span>
-      <span>F: Mở cửa khóa</span>
-    </div>
-  </div>
+document.addEventListener("pointerlockerror", () => {
+  pointerLocked = false;
+  syncCrosshair();
+});
 
-  <!-- Menu chính -->
-  <div id="menu-screen" class="overlay">
-    <div class="menu-box">
-      <header class="menu-header">
-        <h1>SIGMA HƯNG — MÊ CUNG 6 PHÒNG 3D</h1>
-        <p>Map chính: <code>models/map.glb</code> (tự quay về mê cung 6 phòng nếu chưa tải được). Leo lên bàn/tủ/bục khi <strong>Phun Sữa</strong> dâng lên.</p>
-      </header>
+// Nhảy đứng lên đồ vật: nới nhẹ mép đứng để không trượt hụt khi tiếp đất
+function getPropHeightAt(x, z) {
+  let h = 0;
+  for (const p of elevatedProps) {
+    if (x >= p.minX - 0.52 && x <= p.maxX + 0.52 && z >= p.minZ - 0.52 && z <= p.maxZ + 0.52) {
+      if (p.topY > h) h = p.topY;
+    }
+  }
+  return h;
+}
 
-      <div class="menu-tabs">
-        <button class="tab-btn active" data-tab="levels">1. Chọn màn chơi</button>
-        <button class="tab-btn" data-tab="monster">2. Thông tin quái vật</button>
-      </div>
+// Kiểm tra va chạm có xét độ cao chân hiện tại (footY)
+function isBlocked(x, z, footY = 0) {
+  const g = worldToGrid(x, z);
+  if (g.r < 0 || g.c < 0 || g.r >= ROWS || g.c >= COLS) return true;
+  if (grid[g.r][g.c] === 1) return true;
 
-      <div id="tab-levels" class="tab-content active">
-        <button id="btn-play" class="stage-card stage-btn selected" type="button">Màn 1</button>
-      </div>
+  for (const d of doors) {
+    if (d.locked && Math.hypot(x - d.x, z - d.z) < 1.8) return true;
+  }
 
-      <div id="tab-monster" class="tab-content">
-        <div class="monster-info-layout">
-          <div class="monster-preview-wrap">
-            <div id="monster-3d-preview"></div>
-            <small>Khối 3D dày — SigMa Hưng (hien.png)</small>
-          </div>
+  for (const p of propColliders) {
+    if (!p.blockWalk) continue;
+    if (x >= p.minX - 0.35 && x <= p.maxX + 0.35 && z >= p.minZ - 0.35 && z <= p.maxZ + 0.35) {
+      // Nếu đang đứng/nhảy cao hơn mặt đồ vật có thể đứng thì bỏ qua chặn ngang của chính đồ vật đó
+      const elev = elevatedProps.find(
+        (e) => e.minX === p.minX && e.maxX === p.maxX && e.minZ === p.minZ && e.maxZ === p.maxZ
+      );
+      if (elev && footY >= elev.topY - 0.28) continue;
+      return true;
+    }
+  }
+  return false;
+}
 
-          <div class="monster-details">
-            <h2>SigMa Hưng</h2>
-            <p class="desc">Kẻ săn đuổi trong mê cung 6 phòng. Tốc độ chạy mặc định nhanh hơn người chơi — hãy tận dụng Shift, góc cua và vật kê cao.</p>
+function moveWithSlide(entity, dx, dz, footY = 0) {
+  if (!isBlocked(entity.x + dx, entity.z, footY)) {
+    entity.x += dx;
+  }
+  if (!isBlocked(entity.x, entity.z + dz, footY)) {
+    entity.z += dz;
+  }
+}
 
-            <ul class="stats">
-              <li><strong>Tốc độ:</strong> Nhanh hơn người chơi (cần Shift để bứt tốc)</li>
-              <li><strong>Sát thương chạm:</strong> Hạ gục ngay nếu áp sát</li>
-              <li><strong>Điểm yếu:</strong> Đứng trên bàn / quầy / tủ / bậc khi ngập sữa</li>
-            </ul>
+// Trong update(dt) — thay đoạn di chuyển ngang & nhảy bằng khối này:
+function updatePlayerMovement(dt) {
+  if (input["KeyQ"]) player.yaw += 2.2 * dt;
+  if (input["KeyE"]) player.yaw -= 2.2 * dt;
 
-            <div class="skill-card">
-              <div class="skill-icon-circle">
-                <img src="highup.png" alt="HighUp Skill" />
-              </div>
-              <div>
-                <div class="skill-title">Tuyệt chiêu: Phun Sữa</div>
-                <p class="skill-desc">
-                  Hiện hộp <strong>highup.png</strong> phóng to rồi mờ dần trong <strong>1s</strong>, sau đó tạo làn sóng sữa kéo dài <strong>5s</strong>. Đứng dưới sàn trừ <strong>5 máu/s</strong>; đứng trên vật kê cao sẽ an toàn.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
+  const isSprinting = input["ShiftLeft"] || input["ShiftRight"] || touchState.sprintToggle;
+  const speed = isSprinting ? player.sprintSpeed : player.baseSpeed;
 
-  <!-- Màn hình kết thúc -->
-  <div id="end-screen" class="overlay hidden">
-    <div class="end-box">
-      <h1 id="end-title">Kết thúc</h1>
-      <p id="end-desc"></p>
-      <button id="btn-back-menu" class="primary-btn">Về Menu</button>
-    </div>
-  </div>
+  let f = -touchState.moveY;
+  let s = touchState.moveX;
+  if (input["KeyW"] || input["ArrowUp"]) f += 1;
+  if (input["KeyS"] || input["ArrowDown"]) f -= 1;
+  if (input["KeyD"] || input["ArrowRight"]) s += 1;
+  if (input["KeyA"] || input["ArrowLeft"]) s -= 1;
 
-  <script src="script.js"></script>
-</body>
-</html>
+  const currentFootY = Math.max(0, player.y - PLAYER_EYE_H);
+  if (f || s) {
+    const len = Math.hypot(f, s);
+    f /= len;
+    s /= len;
+    const sin = Math.sin(player.yaw);
+    const cos = Math.cos(player.yaw);
+    const dx = (-sin * f + cos * s) * speed * dt;
+    const dz = (-cos * f - sin * s) * speed * dt;
+    moveWithSlide(player, dx, dz, currentFootY);
+  }
+
+  const propTop = getPropHeightAt(player.x, player.z);
+  const eyeFloor = PLAYER_EYE_H + propTop;
+
+  // Nếu bước ra khỏi mép đồ vật cao mà đang đứng trên đó thì cho rơi tự nhiên
+  if (player.y > eyeFloor + 0.05) {
+    player.grounded = false;
+  }
+
+  if (input["Space"] && player.grounded) {
+    player.vy = 7.6;
+    player.grounded = false;
+  }
+  player.vy -= 18 * dt;
+  player.y += player.vy * dt;
+
+  if (player.y <= eyeFloor && player.vy <= 0) {
+    player.y = eyeFloor;
+    player.vy = 0;
+    player.grounded = true;
+  }
+
+  camera.position.set(player.x, player.y, player.z);
+  camera.rotation.order = "YXZ";
+  camera.rotation.y = player.yaw;
+  camera.rotation.x = player.pitch;
+}
+
+// Trong endGame(...) — thêm mở khóa chuột:
+// releaseGamePointerLock();
+// pointerLocked = false;
+// syncCrosshair();
+
+// Nút Chơi — khóa chuột ngay trên PC:
+document.getElementById("btn-play").addEventListener("click", async () => {
+  menuScreen.classList.add("hidden");
+  endScreen.classList.add("hidden");
+  hud.classList.remove("hidden");
+  resetMobileInputs();
+  initGameScene();
+  gameRunning = true;
+  lastTime = performance.now();
+  if (isTouchDevice()) {
+    await requestLandscapeLock();
+  } else {
+    requestGamePointerLock();
+  }
+  syncRotateHint();
+  syncCrosshair();
+});
+
+// Chuột kiểu Minecraft + fallback kéo chuột nếu bị chặn pointer lock
+window.addEventListener("mousemove", (e) => {
+  if (!gameRunning) return;
+  if (pointerLocked) {
+    const sens = 0.0024;
+    player.yaw -= e.movementX * sens;
+    player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch - e.movementY * sens));
+    return;
+  }
+  if (!isDragging) return;
+  player.yaw -= (e.clientX - prevX) * 0.0055;
+  prevX = e.clientX;
+});
+
+window.addEventListener("mousedown", (e) => {
+  if (!gameRunning || isTouchDevice()) return;
+  if (e.target && e.target.closest("button, .hud-top, .menu-card, #rotate-hint")) return;
+  isDragging = true;
+  prevX = e.clientX;
+  if (!pointerLocked) {
+    requestGamePointerLock();
+  }
+});
+
+window.addEventListener("mouseup", () => {
+  isDragging = false;
+});
