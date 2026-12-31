@@ -2408,3 +2408,97 @@ update = function(dt) {
     endGame(false, "Phương Tiểu Cường đã bắt được bạn!", true);
   }
 };
+// === PATCH HIỆU ỨNG PHUN CỨT KIT.PNG PHỦ KÍN 4 GIÂY ===
+function spawnPoopScreenOverlay(durationSec = 4.0) {
+  const overlay = document.getElementById("poop-overlay");
+  if (!overlay) return;
+  overlay.innerHTML = "";
+  overlay.classList.remove("hidden", "poop-fading");
+
+  const frag = document.createDocumentFragment();
+
+  const cols = Math.max(7, Math.ceil(window.innerWidth / 115));
+  const rows = Math.max(5, Math.ceil(window.innerHeight / 105));
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const el = document.createElement("div");
+      el.className = "poop-splat";
+      const size = 112 + Math.round(Math.random() * 54);
+      const left = ((c + 0.5) / cols) * 100 + (Math.random() - 0.5) * 4.5;
+      const top = ((r + 0.5) / rows) * 100 + (Math.random() - 0.5) * 5.5;
+      const rot = Math.round((Math.random() - 0.5) * 60);
+      const op = (0.93 + Math.random() * 0.07).toFixed(2);
+      el.style.width = `${size}px`;
+      el.style.height = `${size}px`;
+      el.style.left = `${left.toFixed(2)}%`;
+      el.style.top = `${top.toFixed(2)}%`;
+      el.style.setProperty("--rot", `${rot}deg`);
+      el.style.setProperty("--op", op);
+      el.style.animationDelay = `${((r * cols + c) * 0.012).toFixed(2)}s`;
+      frag.appendChild(el);
+    }
+  }
+
+  const extraCount = 58;
+  for (let i = 0; i < extraCount; i++) {
+    const el = document.createElement("div");
+    el.className = "poop-splat";
+    const size = 64 + Math.round(Math.random() * 98);
+    const left = Math.random() * 100;
+    const top = Math.random() * 100;
+    const rot = Math.round((Math.random() - 0.5) * 85);
+    const op = (0.9 + Math.random() * 0.1).toFixed(2);
+    el.style.width = `${size}px`;
+    el.style.height = `${size}px`;
+    el.style.left = `${left.toFixed(2)}%`;
+    el.style.top = `${top.toFixed(2)}%`;
+    el.style.setProperty("--rot", `${rot}deg`);
+    el.style.setProperty("--op", op);
+    el.style.animationDelay = `${(Math.random() * 0.4).toFixed(2)}s`;
+    frag.appendChild(el);
+  }
+
+  const badge = document.createElement("div");
+  badge.className = "poop-countdown";
+  badge.id = "poop-countdown";
+  badge.textContent = `PHUN CỨT! ${durationSec.toFixed(1)}s`;
+  frag.appendChild(badge);
+
+  overlay.appendChild(frag);
+
+  clearTimeout(spawnPoopScreenOverlay._t);
+  clearTimeout(spawnPoopScreenOverlay._fadeT);
+  clearInterval(spawnPoopScreenOverlay._iv);
+
+  const startedAt = performance.now();
+  spawnPoopScreenOverlay._iv = setInterval(() => {
+    const remain = Math.max(0, durationSec - (performance.now() - startedAt) / 1000);
+    const b = document.getElementById("poop-countdown");
+    if (b) b.textContent = `PHUN CỨT! ${remain.toFixed(1)}s`;
+    if (remain <= 0) {
+      clearInterval(spawnPoopScreenOverlay._iv);
+      spawnPoopScreenOverlay._iv = null;
+    }
+  }, 100);
+
+  spawnPoopScreenOverlay._fadeT = setTimeout(() => {
+    overlay.classList.add("poop-fading");
+  }, Math.max(0, (durationSec - 0.35) * 1000));
+
+  spawnPoopScreenOverlay._t = setTimeout(() => {
+    clearPoopScreenOverlay();
+  }, durationSec * 1000);
+}
+
+function clearPoopScreenOverlay() {
+  clearTimeout(spawnPoopScreenOverlay._t);
+  clearTimeout(spawnPoopScreenOverlay._fadeT);
+  clearInterval(spawnPoopScreenOverlay._iv);
+  spawnPoopScreenOverlay._iv = null;
+  const overlay = document.getElementById("poop-overlay");
+  if (overlay) {
+    overlay.classList.add("hidden");
+    overlay.classList.remove("poop-fading");
+    overlay.innerHTML = "";
+  }
+}
