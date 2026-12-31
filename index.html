@@ -3,46 +3,92 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SigMa Hưng - Màn 1</title>
+  <title>SigMa Hưng - Màn 1 & Bệnh Viện Bỏ Hoang</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/three@0.148.0/build/three.min.js"></script>
 </head>
 <body>
   <div id="game-container"></div>
 
+  <!-- MENU CHÍNH -->
   <div id="menu-screen" class="menu-screen">
-    <div class="menu-card">
-      <h1>SIGMA HƯNG</h1>
-      <p class="subtitle">Màn 1 • Mê Cung 6 Phòng</p>
+    <div class="menu-card ui-panel">
+      <div class="ui-ribbon">SIGMA HƯNG</div>
+      <p class="subtitle">Mê Cung 6 Phòng • Bệnh Viện Bỏ Hoang</p>
 
-      <div class="menu-tabs">
-        <button type="button" class="tab-btn active" data-tab="play">Chơi</button>
-        <button type="button" class="tab-btn" data-tab="monster">Quái 3D</button>
+      <div class="main-menu-actions">
+        <button type="button" id="btn-open-play" class="ui-btn ui-btn-gold">PLAY</button>
+        <button type="button" id="btn-open-monster" class="ui-btn ui-btn-wood">MONSTER 3D</button>
       </div>
 
-      <div id="tab-play" class="tab-content active">
-        <p>Tìm chìa khóa mở cửa, né làn sóng sữa bằng cách nhảy lên bàn/tủ/bậc và đi tới Lối Thoát.</p>
-        <button type="button" id="btn-play" class="btn-primary">Bắt Đầu Màn 1</button>
+      <!-- Chọn Màn -->
+      <div id="stage-select-panel" class="sub-panel hidden">
+        <div class="stage-grid">
+          <button type="button" class="stage-card active" data-stage="1">
+            <div class="stage-title">MÀN 1</div>
+            <div class="stage-sub">Mê Cung 6 Phòng</div>
+            <span class="stage-badge open">ĐÃ MỞ</span>
+          </button>
+          <button type="button" id="stage-2-card" class="stage-card locked" data-stage="2">
+            <div class="stage-title">MÀN 2</div>
+            <div class="stage-sub">Bệnh Viện Bỏ Hoang</div>
+            <span id="stage-2-badge" class="stage-badge lock">KHÓA</span>
+          </button>
+        </div>
+        <div class="stage-actions">
+          <button type="button" id="btn-stage-preview" class="ui-btn ui-btn-green">CHỌN &amp; PREVIEW</button>
+          <button type="button" id="btn-back-main" class="ui-btn ui-btn-dark">QUAY LẠI</button>
+        </div>
       </div>
 
-      <div id="tab-monster" class="tab-content">
+      <!-- Preview Phòng & Quái trước khi chơi -->
+      <div id="stage-preview-panel" class="sub-panel hidden">
+        <div id="stage-preview-title" class="preview-caption">Preview Màn 1</div>
+        <div class="preview-split">
+          <div class="preview-box">
+            <div class="preview-label">PHÒNG &amp; HÀNH LANG</div>
+            <div id="room-preview-canvas" class="preview-mount"></div>
+          </div>
+          <div class="preview-box">
+            <div class="preview-label">QUÁI VẬT</div>
+            <div id="stage-monster-preview" class="preview-mount"></div>
+          </div>
+        </div>
+        <div class="stage-actions">
+          <button type="button" id="btn-play" class="ui-btn ui-btn-gold">VÀO CHƠI</button>
+          <button type="button" id="btn-preview-back" class="ui-btn ui-btn-dark">ĐỔI MÀN</button>
+        </div>
+      </div>
+
+      <!-- Xem Quái 3D độc lập -->
+      <div id="monster-panel" class="sub-panel hidden">
+        <div class="preview-caption">MONSTER 3D • HIEN.PNG EXTRUDED</div>
         <div id="monster-3d-preview" class="monster-preview"></div>
+        <div class="stage-actions">
+          <button type="button" id="btn-monster-back" class="ui-btn ui-btn-dark">QUAY LẠI MENU</button>
+        </div>
       </div>
     </div>
   </div>
 
+  <!-- HUD TRONG GAME -->
   <div id="hud" class="hidden">
     <div id="minimap-wrap" class="minimap-wrap">
-      <canvas id="minimap-canvas" width="180" height="120"></canvas>
+      <div id="stage-hud-tag" class="stage-hud-tag">MÀN 1</div>
+      <canvas id="minimap-canvas" width="188" height="124"></canvas>
     </div>
 
     <div class="hp-bar-wrap" aria-label="Thanh máu">
-      <div class="hp-bar-label">HP <span id="hp-val">100</span></div>
-      <div class="hp-bar-track">
-        <div id="hp-bar-fill" class="hp-bar-fill"></div>
+      <div class="hp-crest">♥</div>
+      <div class="hp-bar-body">
+        <div class="hp-bar-label">HP <span id="hp-val">100</span></div>
+        <div class="hp-bar-track">
+          <div id="hp-bar-fill" class="hp-bar-fill"></div>
+        </div>
       </div>
     </div>
 
+    <!-- Ô chìa khóa viền vuông kiểu inventory Minecraft -->
     <div id="mc-inventory" class="mc-inventory" aria-label="Ô chìa khóa">
       <div class="mc-slot" id="mc-key-slot">
         <svg class="mc-key-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -77,11 +123,16 @@
     </div>
   </div>
 
+  <!-- MÀN HÌNH WINNER / LOSER -->
   <div id="end-screen" class="menu-screen hidden">
-    <div class="menu-card">
+    <div class="menu-card ui-panel end-card">
+      <div id="end-banner" class="end-banner banner-win">WINNER</div>
       <h2 id="end-title">Kết thúc</h2>
       <p id="end-desc"></p>
-      <button type="button" id="btn-back-menu" class="btn-primary">Về Menu</button>
+      <div class="stage-actions">
+        <button type="button" id="btn-retry-stage" class="ui-btn ui-btn-gold">CHƠI LẠI</button>
+        <button type="button" id="btn-back-menu" class="ui-btn ui-btn-wood">VỀ MENU</button>
+      </div>
     </div>
   </div>
 
