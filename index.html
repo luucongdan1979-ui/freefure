@@ -10,7 +10,6 @@
 <body>
   <div id="game-container"></div>
 
-  <!-- Menu chính (chỉ Màn 1, không có chọn Màn 2) -->
   <div id="menu-screen" class="menu-screen">
     <div class="menu-card">
       <h1>SIGMA HƯNG</h1>
@@ -32,7 +31,6 @@
     </div>
   </div>
 
-  <!-- HUD trong game: KHÔNG có thanh chữ cũ, KHÔNG có inventory -->
   <div id="hud" class="hidden">
     <div id="minimap-wrap" class="minimap-wrap">
       <canvas id="minimap-canvas" width="180" height="120"></canvas>
@@ -45,23 +43,32 @@
       </div>
     </div>
 
+    <div id="mc-inventory" class="mc-inventory" aria-label="Ô chìa khóa">
+      <div class="mc-slot" id="mc-key-slot">
+        <svg class="mc-key-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="8" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2.4"/>
+          <circle cx="8" cy="12" r="1.4" fill="currentColor"/>
+          <path d="M12.5 12H21M18 12v3M20.5 12v2.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+        <span id="keys-val" class="mc-count">0</span>
+      </div>
+    </div>
+
     <div id="crosshair" class="crosshair hidden">+</div>
     <div id="milk-alert" class="milk-alert hidden">PHUN SỮA!</div>
     <div id="toast" class="toast hidden"></div>
 
-    <!-- Joystick trái + Nút tam giác phải -->
-    <div id="joy-zone" class="joy-zone">
+    <div id="joy-zone" class="joy-zone mobile-only">
       <div id="joy-knob" class="joy-knob"></div>
     </div>
 
-    <div class="mobile-actions">
+    <div class="mobile-actions mobile-only">
       <button type="button" id="btn-jump" class="act-jump">NHẢY</button>
       <button type="button" id="btn-sprint" class="act-sprint">CHẠY</button>
       <button type="button" id="btn-open" class="act-open">MỞ</button>
     </div>
   </div>
 
-  <!-- Gợi ý xoay ngang điện thoại -->
   <div id="rotate-hint" class="rotate-hint hidden">
     <span>Xoay ngang điện thoại để chơi rõ hơn</span>
     <div class="rotate-actions">
@@ -70,7 +77,6 @@
     </div>
   </div>
 
-  <!-- Màn hình kết thúc -->
   <div id="end-screen" class="menu-screen hidden">
     <div class="menu-card">
       <h2 id="end-title">Kết thúc</h2>
