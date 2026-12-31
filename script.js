@@ -1,5 +1,5 @@
 // =====================================================================
-// SIGMA HƯNG - MÀN 1 (NO-HUD-TEXT + NO-INVENTORY + HP BAR + MINIMAP + 3D KEY)
+// SIGMA HƯNG - MÀN 1 (MOBILE-ONLY CONTROLS + HP TOP-LEFT + MC KEY SLOT)
 // =====================================================================
 
 const CELL = 4.8;
@@ -754,6 +754,7 @@ const minimapCanvas = document.getElementById("minimap-canvas");
 const minimapCtx = minimapCanvas ? minimapCanvas.getContext("2d") : null;
 const hpBarFill = document.getElementById("hp-bar-fill");
 const hpEl = document.getElementById("hp-val");
+const keysEl = document.getElementById("keys-val");
 
 const texLoader = new THREE.TextureLoader();
 const hienTex = texLoader.load("hien.png");
@@ -861,7 +862,7 @@ function initMobileControls() {
 
   const maxR = 36;
   const isUiControl = (target) =>
-    Boolean(target && target.closest("#joy-zone, .mobile-actions, .hp-bar-wrap, #minimap-wrap, .toast, #rotate-hint"));
+    Boolean(target && target.closest("#joy-zone, .mobile-actions, .hp-bar-wrap, #minimap-wrap, #mc-inventory, .toast, #rotate-hint"));
 
   const updateJoystick = (touch) => {
     const rect = joyZone.getBoundingClientRect();
@@ -875,7 +876,7 @@ function initMobileControls() {
   };
 
   joyZone.addEventListener("touchstart", (e) => {
-    if (!gameRunning) return;
+    if (!gameRunning || !isTouchDevice()) return;
     e.preventDefault();
     const t = e.changedTouches[0];
     touchState.joyId = t.identifier;
@@ -883,7 +884,7 @@ function initMobileControls() {
   }, { passive: false });
 
   joyZone.addEventListener("touchmove", (e) => {
-    if (!gameRunning || touchState.joyId === null) return;
+    if (!gameRunning || !isTouchDevice() || touchState.joyId === null) return;
     e.preventDefault();
     const t = Array.from(e.changedTouches).find((x) => x.identifier === touchState.joyId);
     if (t) updateJoystick(t);
@@ -898,7 +899,7 @@ function initMobileControls() {
   joyZone.addEventListener("touchcancel", endJoy);
 
   window.addEventListener("touchstart", (e) => {
-    if (!gameRunning || touchState.lookId !== null) return;
+    if (!gameRunning || !isTouchDevice() || touchState.lookId !== null) return;
     for (const t of Array.from(e.changedTouches)) {
       if (t.identifier === touchState.joyId || isUiControl(t.target)) continue;
       touchState.lookId = t.identifier; touchState.lastLookX = t.clientX; touchState.lastLookY = t.clientY;
@@ -907,7 +908,7 @@ function initMobileControls() {
   }, { passive: true });
 
   window.addEventListener("touchmove", (e) => {
-    if (!gameRunning || touchState.lookId === null) return;
+    if (!gameRunning || !isTouchDevice() || touchState.lookId === null) return;
     const t = Array.from(e.changedTouches).find((x) => x.identifier === touchState.lookId);
     if (!t) return;
     player.yaw -= (t.clientX - touchState.lastLookX) * 0.008;
@@ -1209,6 +1210,11 @@ function updateHud() {
   const hp = Math.max(0, Math.min(100, player.hp));
   if (hpEl) hpEl.textContent = Math.ceil(hp);
   if (hpBarFill) hpBarFill.style.width = `${hp}%`;
+
+  if (keysEl) keysEl.textContent = player.keysCount;
+  const keySlot = document.getElementById("mc-key-slot");
+  if (keySlot) keySlot.classList.toggle("has-key", player.keysCount > 0);
+
   drawMinimap();
 }
 
@@ -1243,8 +1249,8 @@ function update(dt) {
   if (input["KeyE"]) player.yaw -= 2.2 * dt;
 
   const speed = (input["ShiftLeft"] || input["ShiftRight"] || touchState.sprintToggle) ? player.sprintSpeed : player.baseSpeed;
-  let f = -touchState.moveY;
-  let s = touchState.moveX;
+  let f = isTouchDevice() ? -touchState.moveY : 0;
+  let s = isTouchDevice() ? touchState.moveX : 0;
   if (input["KeyW"] || input["ArrowUp"]) f += 1;
   if (input["KeyS"] || input["ArrowDown"]) f -= 1;
   if (input["KeyD"] || input["ArrowRight"]) s += 1;
@@ -1360,7 +1366,7 @@ window.addEventListener("keydown", (e) => { input[e.code] = true; });
 window.addEventListener("keyup", (e) => { input[e.code] = false; });
 window.addEventListener("mousedown", (e) => {
   if (!gameRunning || isTouchDevice()) return;
-  if (e.target && e.target.closest("button, .menu-card, #rotate-hint, .hp-bar-wrap, #minimap-wrap")) return;
+  if (e.target && e.target.closest("button, .menu-card, #rotate-hint, .hp-bar-wrap, #minimap-wrap, #mc-inventory")) return;
   isDragging = true; prevX = e.clientX;
   if (!pointerLocked) requestGamePointerLock();
 });
