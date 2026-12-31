@@ -29,7 +29,6 @@ body {
 
 /* Xóa hoàn toàn phần HUD chữ cũ nếu còn sót */
 .hud-top,
-.mc-inventory,
 .bottom-hud {
   display: none !important;
 }
@@ -73,6 +72,10 @@ body {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin-bottom: 14px;
+}
+
+.stage-select {
+  margin-bottom: 10px;
 }
 
 .tab-btn {
@@ -146,7 +149,7 @@ body {
   border-radius: 6px;
 }
 
-/* Thanh máu cạnh dưới giữa màn hình (KHÔNG có inventory) */
+/* Thanh máu */
 .hp-bar-wrap {
   position: fixed;
   left: 50%;
@@ -182,6 +185,47 @@ body {
   height: 100%;
   background: linear-gradient(90deg, #dc2626, #ef4444);
   transition: width 0.15s ease;
+}
+
+/* Ô chìa khóa viền vuông kiểu Minecraft */
+.mc-inventory {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mc-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: 58px;
+  height: 58px;
+  background: #8b8b8b;
+  border: 3px solid #1e1e1e;
+  box-shadow: inset 3px 3px 0 #373737, inset -3px -3px 0 #ffffff;
+}
+
+.mc-slot.has-key {
+  background: #9c9268;
+  box-shadow: inset 3px 3px 0 #4d4528, inset -3px -3px 0 #fef08a;
+}
+
+.mc-key-icon {
+  width: 32px;
+  height: 32px;
+  color: #facc15;
+  filter: drop-shadow(1px 2px 0 #111827);
+}
+
+.mc-count {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 #000;
 }
 
 /* Crosshair & Toast & Milk Alert */
@@ -356,7 +400,8 @@ body {
     transform-origin: top right;
   }
 }
-/* Ép bố cục HUD đúng theo ảnh DevTools */
+
+/* Ép bố cục HUD */
 #hud .hp-bar-wrap {
   top: 12px !important;
   left: 12px !important;
@@ -390,6 +435,7 @@ body {
     display: block !important;
   }
 }
+
 #hud #mc-inventory {
   position: fixed !important;
   left: 50% !important;
