@@ -1,11 +1,10 @@
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>SIGMA HƯNG - Escape Hospital</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SigMa Hưng - Màn 1 &amp; Màn 2</title>
+  <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/three@0.148.0/build/three.min.js"></script>
 </head>
 <body>
@@ -14,36 +13,20 @@
   <div id="menu-screen" class="menu-screen">
     <div class="menu-card">
       <h1>SIGMA HƯNG</h1>
-      <p class="menu-kicker">ESCAPE • SURVIVE • RUN</p>
-      <p class="subtitle">Màn 1 • Mê Cung 6 Phòng</p>
+      <p class="subtitle">Màn 1: Mê Cung 6 Phòng • Màn 2: Hành Lang Bệnh Viện Bỏ Hoang</p>
 
       <div class="menu-tabs">
-        <button type="button" class="tab-btn active" data-tab="play">▶ PLAY</button>
-        <button type="button" class="tab-btn" data-tab="monster">☠ MONSTER 3D</button>
+        <button type="button" class="tab-btn active" data-tab="play">Chơi</button>
+        <button type="button" class="tab-btn" data-tab="monster">Quái 3D</button>
       </div>
 
       <div id="tab-play" class="tab-content active">
-        <p class="menu-intro">Chọn khu vực muốn khám phá. Mỗi cánh cửa có thể che giấu một chiếc chìa khóa… hoặc thứ gì đó đang chờ bạn.</p>
-        <div id="level-picker" class="level-picker">
-          <button type="button" class="level-card selected" data-level="1">
-            <span class="level-art school-art">Ⅰ</span>
-            <span class="level-name">MÀN 1</span>
-            <span class="level-sub">MÊ CUNG 6 PHÒNG</span>
-            <small class="level-status">ĐÃ MỞ</small>
-          </button>
-          <button type="button" class="level-card locked" data-level="2">
-            <span class="level-art hospital-art">Ⅱ</span>
-            <span class="level-name">MÀN 2</span>
-            <span class="level-sub">BỆNH VIỆN BỎ HOANG</span>
-            <small class="level-status">🔒 Hoàn thành Màn 1 để mở</small>
-          </button>
+        <div class="stage-picker" role="group" aria-label="Chọn màn chơi">
+          <button type="button" class="stage-btn active" data-stage="1">Màn 1 • Trường Học</button>
+          <button type="button" class="stage-btn" data-stage="2">Màn 2 • Bệnh Viện</button>
         </div>
-        <div id="level-preview" class="level-preview">
-          <div id="level-preview-3d" class="level-preview-3d"></div>
-          <strong id="level-preview-title">MÀN 1 • MÊ CUNG 6 PHÒNG</strong>
-          <span id="level-preview-desc">Hành lang trường học, phòng học, thư viện và kho thiết bị.</span>
-        </div>
-        <button type="button" id="btn-start-selected" class="btn-primary">▶ CHƠI NGAY</button>
+        <p id="stage-desc">Tìm chìa khóa mở cửa, né làn sóng sữa bằng cách nhảy lên bàn/tủ/bậc và đi tới Lối Thoát.</p>
+        <button type="button" id="btn-play" class="btn-primary">Bắt Đầu Màn 1</button>
       </div>
 
       <div id="tab-monster" class="tab-content">
@@ -102,7 +85,10 @@
     <div class="menu-card">
       <h2 id="end-title">Kết thúc</h2>
       <p id="end-desc"></p>
-      <button type="button" id="btn-back-menu" class="btn-primary">Về Menu</button>
+      <div class="end-actions">
+        <button type="button" id="btn-next-stage" class="btn-primary hidden">Sang Màn 2 • Bệnh Viện</button>
+        <button type="button" id="btn-back-menu" class="btn-secondary">Về Menu</button>
+      </div>
     </div>
   </div>
 
