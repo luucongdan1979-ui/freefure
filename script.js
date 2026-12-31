@@ -2124,3 +2124,287 @@ syncStagePickerUI();
 initMonsterPreview();
 animate();
 initMobileControls();
+// =====================================================================
+// MỞ RỘNG MÀN 2: HÀNH LANG NỐI PHÒNG, QUÁI PHƯƠNG TIỂU CƯỜNG (phuong.png)
+// 3D DÀY HƠN, SKILL PHUN CỨT (kit.png) 4 GIÂY, ÂM THANH ma.mp3 & poop.mp3
+// =====================================================================
+
+const sfxStage2Chase = createAudio("ma.mp3", true, 0.78);
+const sfxStage2PoopLoop = createAudio("poop.mp3", true, 0.95);
+sfxStage2Chase.muted = audioMuted;
+sfxStage2PoopLoop.muted = audioMuted;
+
+const phuongTex = texLoader.load("phuong.png", () => {
+  cachedStage2MonsterContourGeometry = null;
+});
+let cachedStage2MonsterContourGeometry = null;
+
+let stage2MonsterMesh = null;
+let stage2PoopTimer = 0;
+let stage2PoopActiveTimer = 0;
+let stage2PoopTickTimer = 0;
+let stage2CorridorBuilt = false;
+
+function buildStage2ContourGeometryFromImage(img) {
+  const maxDim = 128;
+  const ratio = Math.min(maxDim / (img.width || 128), maxDim / (img.height || 128), 1);
+  const w = Math.max(24, Math.round((img.width || 128) * ratio));
+  const h = Math.max(24, Math.round((img.height || 128) * ratio));
+
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d");
+  ctx.drawImage(img, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+
+  const isOpaque = (x, y) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return false;
+    return data[(y * w + x) * 4 + 3] > 35;
+  };
+
+  const cx = w * 0.5;
+  const cy = h * 0.5;
+  const sectors = 72;
+  const pts = [];
+
+  for (let i = 0; i < sectors; i++) {
+    const ang = (i / sectors) * Math.PI * 2;
+    const dx = Math.cos(ang);
+    const dy = Math.sin(ang);
+    const maxR = Math.hypot(w, h) * 0.55;
+    let hitR = 0;
+    for (let r = maxR; r >= 2; r -= 1.2) {
+      const px = Math.round(cx + dx * r);
+      const py = Math.round(cy + dy * r);
+      if (isOpaque(px, py)) {
+        hitR = r;
+        break;
+      }
+    }
+    if (hitR <= 2) hitR = Math.min(w, h) * 0.35;
+    const nx = ((cx + dx * hitR) / w - 0.5) * 2.0;
+    const ny = (0.5 - (cy + dy * hitR) / h) * 2.6;
+    pts.push(new THREE.Vector2(nx, ny));
+  }
+
+  const shape = new THREE.Shape(pts);
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.85,
+    bevelEnabled: true,
+    bevelThickness: 0.22,
+    bevelSize: 0.16,
+    bevelSegments: 3,
+  });
+  geom.center();
+
+  geom.computeBoundingBox();
+  const bb = geom.boundingBox;
+  const posAttr = geom.attributes.position;
+  const uvArr = new Float32Array(posAttr.count * 2);
+  const spanX = Math.max(0.001, bb.max.x - bb.min.x);
+  const spanY = Math.max(0.001, bb.max.y - bb.min.y);
+  for (let i = 0; i < posAttr.count; i++) {
+    const x = posAttr.getX(i);
+    const y = posAttr.getY(i);
+    uvArr[i * 2] = (x - bb.min.x) / spanX;
+    uvArr[i * 2 + 1] = (y - bb.min.y) / spanY;
+  }
+  geom.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+  geom.computeVertexNormals();
+  return geom;
+}
+
+function createThickStage2Monster3D(tex, scaleX = 1.4, scaleY = 1.4, scaleZ = 1.4) {
+  const group = new THREE.Group();
+  const img = tex && tex.image;
+
+  if (img && img.complete && img.width > 0) {
+    if (!cachedStage2MonsterContourGeometry) {
+      cachedStage2MonsterContourGeometry = buildStage2ContourGeometryFromImage(img);
+    }
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex,
+      alphaTest: 0.25,
+      transparent: true,
+      roughness: 0.42,
+      metalness: 0.15,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(cachedStage2MonsterContourGeometry, mat);
+    mesh.scale.set(scaleX, scaleY, scaleZ);
+    group.add(mesh);
+  } else {
+    const fallback = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 1.05, 2.8, 18),
+      new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.7 })
+    );
+    group.add(fallback);
+  }
+  return group;
+}
+
+function spawnPoopScreenOverlay(durationSec = 4.0) {
+  const overlay = document.getElementById("poop-overlay");
+  if (!overlay) return;
+  overlay.innerHTML = "";
+  overlay.classList.remove("hidden");
+
+  const count = 46;
+  for (let i = 0; i < count; i++) {
+    const el = document.createElement("div");
+    el.className = "poop-splat";
+    const size = 68 + Math.round(Math.random() * 96);
+    const left = Math.random() * 100;
+    const top = Math.random() * 100;
+    const rot = Math.round((Math.random() - 0.5) * 70);
+    const op = (0.86 + Math.random() * 0.14).toFixed(2);
+    el.style.width = `${size}px`;
+    el.style.height = `${size}px`;
+    el.style.left = `${left}%`;
+    el.style.top = `${top}%`;
+    el.style.setProperty("--rot", `${rot}deg`);
+    el.style.setProperty("--op", op);
+    el.style.animationDelay = `${(Math.random() * 0.45).toFixed(2)}s`;
+    overlay.appendChild(el);
+  }
+
+  clearTimeout(spawnPoopScreenOverlay._t);
+  spawnPoopScreenOverlay._t = setTimeout(() => {
+    overlay.classList.add("hidden");
+    overlay.innerHTML = "";
+  }, durationSec * 1000);
+}
+
+function clearPoopScreenOverlay() {
+  clearTimeout(spawnPoopScreenOverlay._t);
+  const overlay = document.getElementById("poop-overlay");
+  if (overlay) {
+    overlay.classList.add("hidden");
+    overlay.innerHTML = "";
+  }
+}
+
+const _origCreateCutoutMonster3D = createCutoutMonster3D;
+createCutoutMonster3D = function(tex, scaleX = 1.0, scaleY = 1.0, scaleZ = 1.0) {
+  return _origCreateCutoutMonster3D(tex, scaleX, scaleY, scaleZ * 2.2);
+};
+
+const _origInitGameScene = initGameScene;
+initGameScene = function() {
+  _origInitGameScene();
+  stage2CorridorBuilt = false;
+  stage2PoopTimer = 11.0;
+  stage2PoopActiveTimer = 0;
+  stage2PoopTickTimer = 0;
+  clearPoopScreenOverlay();
+
+  try { sfxStage2Chase.pause(); sfxStage2Chase.currentTime = 0; } catch (_) {}
+  try { sfxStage2PoopLoop.pause(); sfxStage2PoopLoop.currentTime = 0; } catch (_) {}
+
+  if (currentStage === 2 && scene) {
+    for (let c = 1; c < COLS - 1; c++) {
+      grid[ROOM_R - 1][c] = 0;
+      grid[ROOM_R][c] = 0;
+    }
+    stage2CorridorBuilt = true;
+
+    stage2MonsterMesh = createThickStage2Monster3D(phuongTex, 1.42, 1.42, 1.55);
+    const p2 = gridToWorld(ROOM_R, Math.floor(COLS / 2));
+    stage2MonsterMesh.position.set(p2.x, 1.65, p2.z);
+    scene.add(stage2MonsterMesh);
+  } else {
+    stage2MonsterMesh = null;
+  }
+};
+
+const _origUpdateChaseAndMilkAudio = updateChaseAndMilkAudio;
+updateChaseAndMilkAudio = function() {
+  if (!gameRunning || audioMuted) {
+    try { sfxStage2Chase.pause(); } catch (_) {}
+    try { sfxStage2PoopLoop.pause(); } catch (_) {}
+    _origUpdateChaseAndMilkAudio();
+    return;
+  }
+
+  if (currentStage === 2) {
+    try { sfxChase.pause(); sfxChase.currentTime = 0; } catch (_) {}
+
+    if (stage2PoopActiveTimer > 0) {
+      try { sfxMilkLoop.pause(); sfxMilkLoop.currentTime = 0; } catch (_) {}
+      try { sfxStage2Chase.pause(); } catch (_) {}
+      if (sfxStage2PoopLoop.paused) sfxStage2PoopLoop.play().catch(() => {});
+    } else if (monster.milkActiveTimer > 0) {
+      try { sfxStage2PoopLoop.pause(); sfxStage2PoopLoop.currentTime = 0; } catch (_) {}
+      try { sfxStage2Chase.pause(); } catch (_) {}
+      if (sfxMilkLoop.paused) sfxMilkLoop.play().catch(() => {});
+    } else {
+      try { sfxStage2PoopLoop.pause(); sfxStage2PoopLoop.currentTime = 0; } catch (_) {}
+      try { sfxMilkLoop.pause(); sfxMilkLoop.currentTime = 0; } catch (_) {}
+      if (sfxStage2Chase.paused) sfxStage2Chase.play().catch(() => {});
+    }
+    return;
+  }
+
+  try { sfxStage2Chase.pause(); sfxStage2Chase.currentTime = 0; } catch (_) {}
+  try { sfxStage2PoopLoop.pause(); sfxStage2PoopLoop.currentTime = 0; } catch (_) {}
+  _origUpdateChaseAndMilkAudio();
+};
+
+const _origStopAllGameAudio = stopAllGameAudio;
+stopAllGameAudio = function() {
+  _origStopAllGameAudio();
+  [sfxStage2Chase, sfxStage2PoopLoop].forEach((a) => {
+    try { a.pause(); a.currentTime = 0; } catch (_) {}
+  });
+  clearPoopScreenOverlay();
+};
+
+const _origSyncMuteState = syncMuteState;
+syncMuteState = function() {
+  _origSyncMuteState();
+  sfxStage2Chase.muted = audioMuted;
+  sfxStage2PoopLoop.muted = audioMuted;
+};
+
+const _origUpdate = update;
+update = function(dt) {
+  _origUpdate(dt);
+  if (!gameRunning || currentStage !== 2 || !stage2MonsterMesh) return;
+
+  if (stage2PoopActiveTimer <= 0) {
+    stage2PoopTimer -= dt;
+    if (stage2PoopTimer <= 0) {
+      stage2PoopTimer = 14.0;
+      stage2PoopActiveTimer = 4.0;
+      stage2PoopTickTimer = 0;
+      spawnPoopScreenOverlay(4.0);
+      showToast("PHƯƠNG TIỂU CƯỜNG PHUN CỨT ĐẦY MÀN (4s)!");
+      updateChaseAndMilkAudio();
+    }
+  } else {
+    stage2PoopActiveTimer -= dt;
+    stage2PoopTickTimer += dt;
+    if (stage2PoopTickTimer >= 1.2) {
+      stage2PoopTickTimer -= 1.2;
+      player.hp -= 3;
+    }
+    if (stage2PoopActiveTimer <= 0) {
+      clearPoopScreenOverlay();
+      updateChaseAndMilkAudio();
+    }
+  }
+
+  const pos = stage2MonsterMesh.position;
+  const dx = player.x - pos.x;
+  const dz = player.z - pos.z;
+  const dist = Math.hypot(dx, dz) || 1;
+  const ent = { x: pos.x, z: pos.z };
+  moveWithSlide(ent, (dx / dist) * 5.2 * dt, (dz / dist) * 5.2 * dt, 0);
+  stage2MonsterMesh.position.set(ent.x, 1.65 + Math.sin(animClock * 5) * 0.12, ent.z);
+  stage2MonsterMesh.lookAt(player.x, stage2MonsterMesh.position.y, player.z);
+
+  if (dist < 1.35) {
+    endGame(false, "Phương Tiểu Cường đã bắt được bạn!", true);
+  }
+};
