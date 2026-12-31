@@ -356,3 +356,37 @@ body {
     transform-origin: top right;
   }
 }
+/* Ép bố cục HUD đúng theo ảnh DevTools */
+#hud .hp-bar-wrap {
+  top: 12px !important;
+  left: 12px !important;
+  bottom: auto !important;
+  transform: none !important;
+}
+
+#hud .mc-inventory {
+  display: block !important;
+  left: 50% !important;
+  bottom: 16px !important;
+  transform: translateX(-50%) !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+/* Máy tính: ẩn hẳn nút điện thoại */
+@media (hover: hover) and (pointer: fine) {
+  #hud .mobile-only,
+  #hud #joy-zone,
+  #hud .mobile-actions {
+    display: none !important;
+  }
+}
+
+/* Điện thoại / giả lập cảm ứng: hiện nút điện thoại */
+@media (hover: none) and (pointer: coarse) {
+  #hud .mobile-only,
+  #hud #joy-zone,
+  #hud .mobile-actions {
+    display: block !important;
+  }
+}
