@@ -1,21 +1,26 @@
 // =====================================================================
-// SIGMA HƯNG - MÀN 1 (TRƯỜNG HỌC) & MÀN 2 (BỆNH VIỆN BỎ HOANG)
+// SIGMA HƯNG 3D - MÀN 1 (TRƯỜNG HỌC) & MÀN 2 (DÃY LAN CAN BỆNH VIỆN)
+// + MENU 2 NÚT (PLAY / MONSTER 3D)
+// + MÀN 2 KHÓA ĐẾN KHI HOÀN THÀNH MÀN 1 (localStorage)
+// + PREVIEW PHÒNG + PREVIEW QUÁI TRƯỚC KHI CHƠI
+// + MÔ HÌNH 3D QUÁI DÀY THEO ĐÚNG VIỀN ẢNH hien.png (SILHOUETTE EXTRUDE)
 // =====================================================================
 
 const CELL = 4.8;
 const WALL_H = 4.2;
 const PLAYER_EYE_H = 1.65;
 const MILK_COOLDOWN = 10.0;
+const STORAGE_KEY_UNLOCK_S2 = "sigma_hung_stage2_unlocked";
 
 const ROOM_THEMES = {
-  lobby:      { floor: 0x3b4656, wall: 0x5c6b80, trim: 0x1e293b, light: 0xfff3dc, accent: 0x38bdf8, ceiling: 0x1b2330 },
-  classroom:  { floor: 0x41524b, wall: 0x627a70, trim: 0x1f3a2e, light: 0xf8fafc, accent: 0x4ade80, ceiling: 0x1d2924 },
-  lab:        { floor: 0x25334a, wall: 0x3c5273, trim: 0x0f2942, light: 0xdbeafe, accent: 0x22d3ee, ceiling: 0x111a2b },
-  library:    { floor: 0x4d3b2d, wall: 0x6e5440, trim: 0x2c1e14, light: 0xfde68a, accent: 0xf59e0b, ceiling: 0x241912 },
-  storage:    { floor: 0x44464d, wall: 0x5e626b, trim: 0xd97706, light: 0xfef3c7, accent: 0xfacc15, ceiling: 0x232529 },
-  exit:       { floor: 0x253d34, wall: 0x3b6152, trim: 0x16a34a, light: 0xdcfce7, accent: 0x22c55e, ceiling: 0x12241d },
+  lobby:     { floor: 0x3b4656, wall: 0x5c6b80, trim: 0x1e293b, light: 0xfff3dc, accent: 0x38bdf8, ceiling: 0x1b2330 },
+  classroom: { floor: 0x41524b, wall: 0x627a70, trim: 0x1f3a2e, light: 0xf8fafc, accent: 0x4ade80, ceiling: 0x1d2924 },
+  lab:       { floor: 0x25334a, wall: 0x3c5273, trim: 0x0f2942, light: 0xdbeafe, accent: 0x22d3ee, ceiling: 0x111a2b },
+  library:   { floor: 0x4d3b2d, wall: 0x6e5440, trim: 0x2c1e14, light: 0xfde68a, accent: 0xf59e0b, ceiling: 0x241912 },
+  storage:   { floor: 0x44464d, wall: 0x5e626b, trim: 0xd97706, light: 0xfef3c7, accent: 0xfacc15, ceiling: 0x232529 },
+  exit:      { floor: 0x253d34, wall: 0x3b6152, trim: 0x16a34a, light: 0xdcfce7, accent: 0x22c55e, ceiling: 0x12241d },
 
-  // Màn 2: Bệnh viện bỏ hoang rêu bám, ẩm mốc, ám ảnh
+  // Màn 2: Dãy lan can bệnh viện bỏ hoang rêu bám
   hosp_corridor: { floor: 0x2c332f, wall: 0x6b6f63, trim: 0x2a3b2c, light: 0xcbd5c0, accent: 0x4d7c0f, ceiling: 0x1b201d },
   hosp_triage:   { floor: 0x2a322e, wall: 0x636b5e, trim: 0x263829, light: 0xd1fae5, accent: 0x3f6212, ceiling: 0x181d1a },
   hosp_ward:     { floor: 0x27302c, wall: 0x5b6457, trim: 0x1e3326, light: 0xbef264, accent: 0x365314, ceiling: 0x151b18 },
@@ -33,6 +38,7 @@ const STAGE_1_ROOMS = [
   { id: 6, name: "Lối Thoát",    theme: "exit",      gr: 1, gc: 0, locked: true,  hasKey: false, isExit: true  },
 ];
 
+// Màn 2: 6 phòng nối nhau bằng dãy lan can dọc hành lang; phòng cuối bắt buộc khóa
 const STAGE_2_ROOMS = [
   { id: 1, name: "Hành Lang Cấp Cứu", theme: "hosp_corridor", gr: 0, gc: 0, locked: false, hasKey: true,  isExit: false },
   { id: 2, name: "Khu Chờ Rêu Mốc",   theme: "hosp_triage",   gr: 0, gc: 1, locked: false, hasKey: true,  isExit: false },
@@ -43,6 +49,11 @@ const STAGE_2_ROOMS = [
 ];
 
 let currentStage = 1;
+let stage2Unlocked = false;
+try {
+  stage2Unlocked = localStorage.getItem(STORAGE_KEY_UNLOCK_S2) === "1";
+} catch (_) {}
+
 let activeRooms = STAGE_1_ROOMS;
 
 const ROOM_R = 8;
@@ -59,6 +70,161 @@ const animatedMeshes = [];
 let exitPos = null;
 
 // =====================================================================
+// TẠO QUÁI 3D SILHOUETTE TỪ FILE hien.png (HÌNH ĐẾN ĐÂU DÀY ĐẾN ĐÓ)
+// =====================================================================
+const texLoader = new THREE.TextureLoader();
+const hienTex = texLoader.load("hien.png");
+let monsterExtrudeTemplate = null;
+const monsterExtrudeInstances = [];
+
+function createSilhouetteExtrudedMesh(image, width = 1.9, height = 2.9, depth = 0.65, layers = 14) {
+  const group = new THREE.Group();
+  const c = document.createElement("canvas");
+  const sw = 48;
+  const sh = 64;
+  c.width = sw;
+  c.height = sh;
+  const ctx = c.getContext("2d");
+
+  try {
+    ctx.drawImage(image, 0, 0, sw, sh);
+    const imgData = ctx.getImageData(0, 0, sw, sh).data;
+
+    // Tạo material mặt trước/sau giữ nguyên texture sắc nét
+    const frontMat = new THREE.MeshStandardMaterial({
+      map: hienTex,
+      transparent: true,
+      alphaTest: 0.35,
+      side: THREE.DoubleSide,
+      roughness: 0.45,
+      metalness: 0.1,
+    });
+
+    // Độ dày từng voxel pixel để tạo thành khối đặc 3D theo đúng viền ảnh
+    const stepX = width / sw;
+    const stepY = height / sh;
+    const voxelGeo = new THREE.BoxGeometry(stepX * 1.08, stepY * 1.08, depth);
+
+    // Đếm pixel đặc
+    const solidPixels = [];
+    for (let y = 0; y < sh; y++) {
+      for (let x = 0; x < sw; x++) {
+        const idx = (y * sw + x) * 4;
+        const a = imgData[idx + 3];
+        if (a > 90) {
+          solidPixels.push({
+            x: (x / sw - 0.5) * width,
+            y: (0.5 - y / sh) * height,
+            r: imgData[idx],
+            g: imgData[idx + 1],
+            b: imgData[idx + 2],
+          });
+        }
+      }
+    }
+
+    if (solidPixels.length > 0) {
+      const inst = new THREE.InstancedMesh(
+        voxelGeo,
+        new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.18 }),
+        solidPixels.length
+      );
+      const dummy = new THREE.Object3D();
+      const color = new THREE.Color();
+
+      solidPixels.forEach((p, i) => {
+        dummy.position.set(p.x, p.y, 0);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+        // Làm viền tối hơn nhẹ để có chiều sâu 3D nổi khối
+        color.setRGB(p.r / 255 * 0.85, p.g / 255 * 0.85, p.b / 255 * 0.85);
+        inst.setColorAt(i, color);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      group.add(inst);
+
+      // Ốp 2 mặt texture sắc nét phía trước và sau khối silhouette
+      const frontPlane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), frontMat);
+      frontPlane.position.z = depth * 0.5 + 0.008;
+      group.add(frontPlane);
+
+      const backPlane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), frontMat);
+      backPlane.rotation.y = Math.PI;
+      backPlane.position.z = -depth * 0.5 - 0.008;
+      group.add(backPlane);
+
+      return group;
+    }
+  } catch (_) {
+    // Fallback xếp lớp nếu không đọc được pixel (ví dụ CORS)
+  }
+
+  for (let i = 0; i < layers; i++) {
+    const z = -depth / 2 + (i / Math.max(1, layers - 1)) * depth;
+    const plane = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, height),
+      new THREE.MeshStandardMaterial({
+        map: hienTex,
+        transparent: true,
+        alphaTest: 0.25,
+        side: THREE.DoubleSide,
+        color: i === 0 || i === layers - 1 ? 0xffffff : 0xd1d5db,
+      })
+    );
+    plane.position.z = z;
+    group.add(plane);
+  }
+  return group;
+}
+
+function buildFallbackMonsterPlane(width = 1.9, height = 2.9, depth = 0.45) {
+  const g = new THREE.Group();
+  for (let i = 0; i < 8; i++) {
+    const z = -depth / 2 + (i / 7) * depth;
+    const p = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, height),
+      new THREE.MeshStandardMaterial({
+        map: hienTex,
+        transparent: true,
+        alphaTest: 0.2,
+        side: THREE.DoubleSide,
+        color: i === 0 || i === 7 ? 0xffffff : 0x9ca3af,
+      })
+    );
+    p.position.z = z;
+    g.add(p);
+  }
+  return g;
+}
+
+function createMonster3DInstance(width = 1.9, height = 2.9, depth = 0.62) {
+  const holder = new THREE.Group();
+  if (monsterExtrudeTemplate) {
+    const clone = monsterExtrudeTemplate.clone();
+    clone.scale.set(width / 1.9, height / 2.9, depth / 0.62);
+    holder.add(clone);
+  } else {
+    holder.add(buildFallbackMonsterPlane(width, height, depth));
+  }
+  monsterExtrudeInstances.push({ holder, width, height, depth });
+  return holder;
+}
+
+const hienImgObj = new Image();
+hienImgObj.crossOrigin = "anonymous";
+hienImgObj.onload = () => {
+  monsterExtrudeTemplate = createSilhouetteExtrudedMesh(hienImgObj, 1.9, 2.9, 0.62, 14);
+  for (const item of monsterExtrudeInstances) {
+    while (item.holder.children.length > 0) item.holder.remove(item.holder.children[0]);
+    const clone = monsterExtrudeTemplate.clone();
+    clone.scale.set(item.width / 1.9, item.height / 2.9, item.depth / 0.62);
+    item.holder.add(clone);
+  }
+};
+hienImgObj.src = "hien.png";
+
+// =====================================================================
 // TEXTURE TẠO RÊU BÁM, Ố MỐC, TRẦN LƯỚI BỆNH VIỆN
 // =====================================================================
 function makeKey3D() {
@@ -66,9 +232,9 @@ function makeKey3D() {
   const gold = new THREE.MeshStandardMaterial({
     color: 0xfacc15,
     emissive: 0x854d0e,
-    emissiveIntensity: 0.5,
+    emissiveIntensity: 0.55,
     metalness: 0.88,
-    roughness: 0.22,
+    roughness: 0.2,
   });
 
   const bow = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.055, 12, 24), gold);
@@ -117,12 +283,12 @@ function makeTileTexture(baseHex, lineHex, accentHex, mossy = false) {
   ctx.stroke();
 
   if (mossy) {
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 48; i++) {
       const x = ((i * 73) % 240) + 8;
       const y = ((i * 137) % 240) + 8;
-      const r = 10 + (i % 24);
+      const r = 10 + (i % 26);
       const grad = ctx.createRadialGradient(x, y, 2, x, y, r);
-      grad.addColorStop(0, i % 3 === 0 ? "rgba(42, 77, 29, 0.56)" : "rgba(26, 32, 24, 0.45)");
+      grad.addColorStop(0, i % 3 === 0 ? "rgba(42, 77, 29, 0.58)" : "rgba(20, 28, 20, 0.48)");
       grad.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = grad;
       ctx.beginPath();
@@ -152,26 +318,24 @@ function makeGrimyWallTexture(baseHex, mossy = false) {
   ctx.fillStyle = "#" + baseHex.toString(16).padStart(6, "0");
   ctx.fillRect(0, 0, 256, 256);
 
-  // Vết ố nước chảy dọc
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 28; i++) {
     const x = (i * 31) % 256;
     const w = 6 + (i % 14);
-    const h = 90 + (i * 19) % 160;
+    const h = 95 + (i * 19) % 160;
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "rgba(15, 20, 14, 0.45)");
-    g.addColorStop(1, "rgba(15, 20, 14, 0)");
+    g.addColorStop(0, "rgba(12, 18, 12, 0.48)");
+    g.addColorStop(1, "rgba(12, 18, 12, 0)");
     ctx.fillStyle = g;
     ctx.fillRect(x, 0, w, h);
   }
 
   if (mossy) {
-    // Rêu bám chân tường & mảng mốc xanh đen
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 42; i++) {
       const x = (i * 59) % 256;
-      const y = 140 + ((i * 37) % 112);
+      const y = 135 + ((i * 37) % 116);
       const r = 12 + (i % 26);
       const rg = ctx.createRadialGradient(x, y, 2, x, y, r);
-      rg.addColorStop(0, i % 2 === 0 ? "rgba(56, 98, 34, 0.72)" : "rgba(25, 43, 22, 0.65)");
+      rg.addColorStop(0, i % 2 === 0 ? "rgba(56, 98, 34, 0.74)" : "rgba(25, 43, 22, 0.68)");
       rg.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = rg;
       ctx.beginPath();
@@ -235,7 +399,7 @@ function makeHazardTexture() {
 }
 
 // =====================================================================
-// ĐỒ VẬT CHI TIẾT MÀN 1 + MÀN 2 BỆNH VIỆN BỎ HOANG
+// ĐỒ VẬT CHI TIẾT MÀN 1 + DÃY LAN CAN BỆNH VIỆN BỎ HOANG MÀN 2
 // =====================================================================
 function makeDetailedProp(type) {
   const g = new THREE.Group();
@@ -312,11 +476,7 @@ function makeDetailedProp(type) {
       g.add(smallWheel);
     });
   } else if (type === "hosp_curtain") {
-    const curtainMat = new THREE.MeshStandardMaterial({
-      color: 0x2563eb,
-      roughness: 0.85,
-      side: THREE.DoubleSide,
-    });
+    const curtainMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.85, side: THREE.DoubleSide });
     const rodMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.35 });
     addPart(2.7, 0.07, 0.07, rodMat, 0, 2.75, 0);
     for (let i = -5; i <= 5; i++) {
@@ -366,7 +526,6 @@ function makeDetailedProp(type) {
     earR.position.set(0.2, 0.84, 0);
     g.add(head, body, earL, earR);
   } else if (type === "hosp_pillar") {
-    // Cột trụ kết cấu có bệ, đầu cột và rêu bám chân cột
     const concrete = new THREE.MeshStandardMaterial({ color: 0x5c6358, roughness: 0.92 });
     const base = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.42, 1.12), mossMat);
     base.position.y = 0.21;
@@ -379,13 +538,14 @@ function makeDetailedProp(type) {
     mossRing.position.y = 1.05;
     g.add(base, shaft, cap, mossRing);
   } else if (type === "hosp_railing") {
-    // Dãy lan can / tay vịn bệnh viện chạy dọc nối các phòng
-    const railBar = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.55, metalness: 0.25 });
-    const railTrim = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 });
-    addPart(4.65, 0.16, 0.16, railTrim, 0, 1.18, 0);
-    addPart(4.65, 0.08, 0.18, railBar, 0, 1.18, 0.01);
-    [-2.1, -0.7, 0.7, 2.1].forEach((x) => {
-      addPart(0.08, 0.16, 0.22, darkMetal, x, 1.18, -0.06);
+    // Dãy lan can tay vịn bệnh viện hoàn chỉnh nối các phòng
+    const railBar = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.5, metalness: 0.3 });
+    const railTrim = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
+    addPart(4.8, 0.16, 0.16, railTrim, 0, 1.18, 0);
+    addPart(4.8, 0.08, 0.18, railBar, 0, 1.18, 0.01);
+    addPart(4.8, 0.08, 0.12, metal, 0, 0.58, 0);
+    [-2.2, -1.1, 0, 1.1, 2.2].forEach((x) => {
+      addPart(0.08, 1.18, 0.08, darkMetal, x, 0.59, -0.02);
     });
     addPart(1.2, 0.18, 0.2, mossMat, 0.6, 1.18, 0.03);
   } else if (type === "chaucay") {
@@ -712,7 +872,7 @@ function buildStylishRooms(scene) {
       scene.add(beam);
     });
 
-    const light = new THREE.PointLight(theme.light, isHospital ? 0.52 : 0.78, CELL * 7.2);
+    const light = new THREE.PointLight(theme.light, isHospital ? 0.58 : 0.78, CELL * 7.2);
     light.position.set(center.x, WALL_H - 0.55, center.z);
     scene.add(light);
 
@@ -800,36 +960,44 @@ function populateFurniture6Rooms(scene) {
       addProp(scene, "hosp_pillar.glb", "hosp_pillar", pA.x - 1.9, pA.z - 1.5, { w: 1.05, d: 1.05 });
       addProp(scene, "hosp_pillar.glb", "hosp_pillar", pD.x + 1.4, pD.z + 1.6, { w: 1.05, d: 1.05 });
 
-      // Dãy lan can tay vịn nối các phòng dọc hai bên hành lang
-      const railZ = gridToWorld(br + 6, bc + 4).z;
-      addProp(scene, "hosp_railing.glb", "hosp_railing", center.x, railZ, { w: 4.5, d: 0.3, blockWalk: false });
-      addProp(scene, "hosp_railing.glb", "hosp_railing", center.x - 4.8, center.z, { w: 0.3, d: 4.5, rotY: Math.PI / 2, blockWalk: false });
+      // DÃY LAN CAN NỐI CÁC PHÒNG VỚI NHAU DỌC HAI BÊN HÀNH LANG
+      const railTopZ = gridToWorld(br + 1, bc + 4).z - 1.6;
+      const railBotZ = gridToWorld(br + 6, bc + 4).z + 1.2;
+      addProp(scene, "hosp_railing.glb", "hosp_railing", center.x - 2.4, railTopZ, { w: 4.8, d: 0.3, blockWalk: false });
+      addProp(scene, "hosp_railing.glb", "hosp_railing", center.x + 2.4, railTopZ, { w: 4.8, d: 0.3, blockWalk: false });
+      addProp(scene, "hosp_railing.glb", "hosp_railing", center.x - 2.4, railBotZ, { w: 4.8, d: 0.3, blockWalk: false });
+      addProp(scene, "hosp_railing.glb", "hosp_railing", center.x + 2.4, railBotZ, { w: 4.8, d: 0.3, blockWalk: false });
+      addProp(scene, "hosp_railing.glb", "hosp_railing", center.x - 4.8, center.z, { w: 0.3, d: 4.8, rotY: Math.PI / 2, blockWalk: false });
 
-      // Đồ vật dày đặc & hợp lý theo từng khu bệnh viện bỏ hoang
+      // Đồ vật bệnh viện bố trí cực dày & chi tiết
       addProp(scene, "hosp_bench.glb", "hosp_bench", pB.x, pB.z, { w: 2.75, d: 0.78, standable: true, standY: 0.72 });
       addProp(scene, "hosp_bench.glb", "hosp_bench", pC.x, pC.z + 1.25, { w: 2.75, d: 0.78, rotY: Math.PI, standable: true, standY: 0.72 });
       addProp(scene, "hosp_wheelchair.glb", "hosp_wheelchair", center.x - 0.6, center.z + 0.6, { w: 0.95, d: 0.95 });
       addProp(scene, "hosp_cabinet.glb", "hosp_cabinet", pA.x + 1.4, pA.z, { w: 0.9, d: 0.7, standable: true, standY: 1.12 });
       addProp(scene, "hosp_monitor.glb", "hosp_monitor", pA.x + 2.5, pA.z + 0.2, { w: 0.95, d: 0.85 });
       addProp(scene, "dochuachay.glb", "dochuachay", pA.x + 3.1, pA.z + 0.9, { w: 1.1, d: 0.6, blockWalk: false });
+      addProp(scene, "thungrac.glb", "thungrac", pB.x + 1.8, pB.z - 0.4, { w: 0.7, d: 0.7, blockWalk: false });
 
       if (room.theme === "hosp_corridor" || room.theme === "hosp_triage") {
         addProp(scene, "hosp_curtain.glb", "hosp_curtain", pD.x - 1.2, pD.z + 0.4, { w: 2.6, d: 0.35, blockWalk: false });
         addProp(scene, "hosp_stretcher.glb", "hosp_stretcher", pD.x - 0.8, pD.z + 1.6, { w: 2.1, d: 1.05, standable: true, standY: 1.05 });
         addProp(scene, "hosp_teddy.glb", "hosp_teddy", pA.x + 1.4, pA.z + 0.95, { w: 0.5, d: 0.5, blockWalk: false });
         addProp(scene, "canhbao.glb", "canhbao", center.x + 1.4, center.z - 0.4, { w: 0.7, d: 0.7, blockWalk: false });
+        addProp(scene, "xeday.glb", "xeday", pC.x - 1.4, pC.z, { w: 1.1, d: 0.9, blockWalk: false });
       } else if (room.theme === "hosp_ward") {
         addProp(scene, "hosp_bed.glb", "hosp_bed", pA.x, pA.z + 1.3, { w: 1.25, d: 2.2, standable: true, standY: 0.96 });
         addProp(scene, "hosp_bed.glb", "hosp_bed", pC.x, pC.z - 0.6, { w: 1.25, d: 2.2, standable: true, standY: 0.96 });
         addProp(scene, "hosp_curtain.glb", "hosp_curtain", pC.x - 1.2, pC.z - 0.6, { w: 2.5, d: 0.3, rotY: Math.PI / 2, blockWalk: false });
         addProp(scene, "hosp_teddy.glb", "hosp_teddy", pA.x, pA.z + 1.1, { w: 0.5, d: 0.5, blockWalk: false });
         addProp(scene, "xeday.glb", "xeday", pD.x, pD.z, { w: 1.1, d: 0.9, blockWalk: false });
+        addProp(scene, "hosp_monitor.glb", "hosp_monitor", pC.x + 1.2, pC.z - 0.4, { w: 0.95, d: 0.85 });
       } else if (room.theme === "hosp_surgery") {
         addProp(scene, "hosp_stretcher.glb", "hosp_stretcher", center.x, center.z, { w: 2.15, d: 1.05, standable: true, standY: 1.08 });
         addProp(scene, "hosp_stretcher.glb", "hosp_stretcher", pA.x, pA.z + 1.5, { w: 2.15, d: 1.05, standable: true, standY: 1.08 });
         addProp(scene, "hosp_monitor.glb", "hosp_monitor", pC.x, pC.z, { w: 0.95, d: 0.85 });
         addProp(scene, "thungphi.glb", "thungphi", pD.x, pD.z, { w: 1.0, d: 1.0, standable: true, standY: 1.2 });
         addProp(scene, "hangrao.glb", "hangrao", pB.x, pB.z + 1.2, { w: 2.2, d: 0.4 });
+        addProp(scene, "canhbao.glb", "canhbao", pB.x + 1.4, pB.z + 1.2, { w: 0.7, d: 0.7, blockWalk: false });
       } else if (room.theme === "hosp_pharmacy") {
         addProp(scene, "kesat.glb", "kesat", pA.x, pA.z + 1.4, { w: 2.35, d: 0.95 });
         addProp(scene, "kesat.glb", "kesat", pC.x, pC.z - 0.8, { w: 2.35, d: 0.95 });
@@ -846,7 +1014,7 @@ function populateFurniture6Rooms(scene) {
       return;
     }
 
-    // Màn 1 giữ nguyên đồ vật trường học
+    // Màn 1 trường học
     if (room.theme === "lobby") {
       addProp(scene, "tham.glb", "tham", center.x, center.z + 1.2, { w: 2.9, d: 1.9, blockWalk: false });
       addProp(scene, "banletan.glb", "banletan", pA.x, pA.z, { w: 2.9, d: 1.2, standable: true, standY: 1.24 });
@@ -1040,10 +1208,14 @@ function applyDoorVisualState(d) {
 }
 
 // =====================================================================
-// Scene, Minimap, Pointer Lock, Orientation, Mobile Controls & Loop
+// Scene, Intro Preview, Minimap, Pointer Lock, Mobile & Game Loop
 // =====================================================================
 let scene, camera, renderer, monsterMesh, milkWaveMesh;
 let gameRunning = false;
+let previewActive = false;
+let previewTimer = 0;
+const PREVIEW_DURATION = 5.5;
+
 let pointerLocked = false;
 let lastTime = performance.now();
 let animClock = 0;
@@ -1055,9 +1227,6 @@ const minimapCtx = minimapCanvas ? minimapCanvas.getContext("2d") : null;
 const hpBarFill = document.getElementById("hp-bar-fill");
 const hpEl = document.getElementById("hp-val");
 const keysEl = document.getElementById("keys-val");
-
-const texLoader = new THREE.TextureLoader();
-const hienTex = texLoader.load("hien.png");
 
 const player = {
   x: 0, y: PLAYER_EYE_H, z: 0, vy: 0, yaw: 0, pitch: 0,
@@ -1083,43 +1252,39 @@ const touchState = {
 };
 
 const rotateHintEl = document.getElementById("rotate-hint");
+const previewOverlayEl = document.getElementById("preview-overlay");
+const previewLabelEl = document.getElementById("preview-label");
 const canvasEl = () => renderer && renderer.domElement;
 
 function isTouchDevice() {
   return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
 }
-
 function isPortrait() {
   return window.innerHeight > window.innerWidth * 1.05;
 }
-
 function isPointerLockSupported() {
   const el = canvasEl();
   return Boolean(el && el.requestPointerLock && !isTouchDevice());
 }
-
 function requestGamePointerLock() {
-  if (!gameRunning || !isPointerLockSupported()) return;
+  if (!gameRunning || previewActive || !isPointerLockSupported()) return;
   try { canvasEl().requestPointerLock(); } catch (_) {}
 }
-
 function releaseGamePointerLock() {
   try {
     if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
   } catch (_) {}
 }
-
 function syncCrosshair() {
   const ch = document.getElementById("crosshair");
   if (!ch) return;
-  ch.classList.toggle("hidden", !(gameRunning && pointerLocked));
+  ch.classList.toggle("hidden", !(gameRunning && !previewActive && pointerLocked));
 }
 
 document.addEventListener("pointerlockchange", () => {
   pointerLocked = Boolean(document.pointerLockElement && document.pointerLockElement === canvasEl());
   syncCrosshair();
 });
-
 document.addEventListener("pointerlockerror", () => {
   pointerLocked = false;
   syncCrosshair();
@@ -1162,7 +1327,7 @@ function initMobileControls() {
 
   const maxR = 36;
   const isUiControl = (target) =>
-    Boolean(target && target.closest("#joy-zone, .mobile-actions, .hp-bar-wrap, #minimap-wrap, #mc-inventory, .toast, #rotate-hint"));
+    Boolean(target && target.closest("#joy-zone, .mobile-actions, .hp-bar-wrap, #minimap-wrap, #mc-inventory, .toast, #rotate-hint, #preview-overlay"));
 
   const updateJoystick = (touch) => {
     const rect = joyZone.getBoundingClientRect();
@@ -1176,7 +1341,7 @@ function initMobileControls() {
   };
 
   joyZone.addEventListener("touchstart", (e) => {
-    if (!gameRunning || !isTouchDevice()) return;
+    if (!gameRunning || previewActive || !isTouchDevice()) return;
     e.preventDefault();
     const t = e.changedTouches[0];
     touchState.joyId = t.identifier;
@@ -1184,7 +1349,7 @@ function initMobileControls() {
   }, { passive: false });
 
   joyZone.addEventListener("touchmove", (e) => {
-    if (!gameRunning || !isTouchDevice() || touchState.joyId === null) return;
+    if (!gameRunning || previewActive || !isTouchDevice() || touchState.joyId === null) return;
     e.preventDefault();
     const t = Array.from(e.changedTouches).find((x) => x.identifier === touchState.joyId);
     if (t) updateJoystick(t);
@@ -1199,7 +1364,7 @@ function initMobileControls() {
   joyZone.addEventListener("touchcancel", endJoy);
 
   window.addEventListener("touchstart", (e) => {
-    if (!gameRunning || !isTouchDevice() || touchState.lookId !== null) return;
+    if (!gameRunning || previewActive || !isTouchDevice() || touchState.lookId !== null) return;
     for (const t of Array.from(e.changedTouches)) {
       if (t.identifier === touchState.joyId || isUiControl(t.target)) continue;
       touchState.lookId = t.identifier; touchState.lastLookX = t.clientX; touchState.lastLookY = t.clientY;
@@ -1208,7 +1373,7 @@ function initMobileControls() {
   }, { passive: true });
 
   window.addEventListener("touchmove", (e) => {
-    if (!gameRunning || !isTouchDevice() || touchState.lookId === null) return;
+    if (!gameRunning || previewActive || !isTouchDevice() || touchState.lookId === null) return;
     const t = Array.from(e.changedTouches).find((x) => x.identifier === touchState.lookId);
     if (!t) return;
     player.yaw -= (t.clientX - touchState.lastLookX) * 0.008;
@@ -1233,65 +1398,87 @@ function initMobileControls() {
   btnOpen?.addEventListener("touchend", () => { input["KeyF"] = false; });
 }
 
+// =====================================================================
+// ĐIỀU HƯỚNG MENU (2 NÚT PLAY / MONSTER 3D + KHÓA MÀN 2)
+// =====================================================================
 const menuScreen = document.getElementById("menu-screen");
 const endScreen = document.getElementById("end-screen");
 const hud = document.getElementById("hud");
 const milkAlert = document.getElementById("milk-alert");
 const toastEl = document.getElementById("toast");
 
+function showMenuView(viewId) {
+  document.querySelectorAll(".menu-view").forEach((v) => v.classList.remove("active"));
+  const target = document.getElementById(viewId);
+  if (target) target.classList.add("active");
+  if (viewId === "menu-monster" && previewResizeFn) setTimeout(previewResizeFn, 40);
+}
+
 function showToast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.remove("hidden");
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => toastEl.classList.add("hidden"), 2400);
+  showToast._t = setTimeout(() => toastEl.classList.add("hidden"), 2500);
 }
 
 function syncStagePickerUI() {
-  document.querySelectorAll(".stage-btn").forEach((b) => {
-    b.classList.toggle("active", Number(b.dataset.stage) === currentStage);
+  const s2Card = document.getElementById("stage-2-card");
+  const s2Badge = document.getElementById("stage-2-badge");
+  if (s2Card && s2Badge) {
+    s2Card.classList.toggle("locked", !stage2Unlocked);
+    s2Badge.textContent = stage2Unlocked ? "ĐÃ MỞ" : "🔒 ĐÃ KHÓA";
+    s2Badge.classList.toggle("unlocked", stage2Unlocked);
+  }
+  if (!stage2Unlocked && currentStage === 2) currentStage = 1;
+
+  document.querySelectorAll(".stage-card").forEach((c) => {
+    c.classList.toggle("active", Number(c.dataset.stage) === currentStage);
   });
-  const playBtn = document.getElementById("btn-play");
+
   const descEl = document.getElementById("stage-desc");
-  if (currentStage === 2) {
-    if (playBtn) playBtn.textContent = "Bắt Đầu Màn 2: Bệnh Viện";
-    if (descEl) {
-      descEl.textContent = "Bệnh viện bỏ hoang rêu bám, có phòng mở sẵn và phòng khóa. Thu thập chìa khóa mở cửa cuối để chiến thắng!";
-    }
-  } else {
-    if (playBtn) playBtn.textContent = "Bắt Đầu Màn 1";
-    if (descEl) {
-      descEl.textContent = "Tìm chìa khóa mở cửa, né làn sóng sữa bằng cách nhảy lên bàn/tủ/bậc và đi tới Lối Thoát.";
-    }
+  if (descEl) {
+    descEl.textContent =
+      currentStage === 2
+        ? "Dãy lan can bệnh viện bỏ hoang nối 6 phòng (có phòng mở, phòng khóa). Phòng cuối bắt buộc khóa!"
+        : "6 phòng học tối tăm. Thu thập chìa khóa mở cửa, nhảy lên bàn/tủ né sóng sữa và tới Lối Thoát!";
   }
 }
 
-document.querySelectorAll(".stage-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    currentStage = Number(btn.dataset.stage) === 2 ? 2 : 1;
+document.getElementById("btn-open-play")?.addEventListener("click", () => {
+  syncStagePickerUI();
+  showMenuView("menu-stages");
+});
+document.getElementById("btn-open-monster")?.addEventListener("click", () => {
+  showMenuView("menu-monster");
+});
+document.getElementById("btn-back-home-1")?.addEventListener("click", () => showMenuView("menu-home"));
+document.getElementById("btn-back-home-2")?.addEventListener("click", () => showMenuView("menu-home"));
+
+document.querySelectorAll(".stage-card").forEach((card) => {
+  card.addEventListener("click", () => {
+    const st = Number(card.dataset.stage);
+    if (st === 2 && !stage2Unlocked) {
+      showToast("Hoàn thành Màn 1 để mở khóa Màn 2!");
+      return;
+    }
+    currentStage = st;
     syncStagePickerUI();
   });
 });
 
-document.querySelectorAll(".tab-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".tab-content").forEach((c) => c.classList.remove("active"));
-    btn.classList.add("active");
-    document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
-    if (btn.dataset.tab === "monster" && previewResizeFn) setTimeout(previewResizeFn, 30);
-  });
-});
-
+// =====================================================================
+// MONSTER 3D PREVIEW (DÙNG MÔ HÌNH 3D SILHOUETTE hien.png)
+// =====================================================================
 function initMonsterPreview() {
   const wrap = document.getElementById("monster-3d-preview");
   if (!wrap) return;
 
   const pScene = new THREE.Scene();
-  const w0 = wrap.clientWidth || 480;
+  const w0 = wrap.clientWidth || 440;
   const h0 = wrap.clientHeight || 240;
 
   const pCam = new THREE.PerspectiveCamera(42, w0 / h0, 0.1, 50);
-  pCam.position.set(0, 0.25, 4.6);
+  pCam.position.set(0, 0.2, 4.4);
 
   const pRen = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   pRen.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -1299,42 +1486,33 @@ function initMonsterPreview() {
   wrap.innerHTML = "";
   wrap.appendChild(pRen.domElement);
 
-  pScene.add(new THREE.AmbientLight(0xffffff, 1.0));
-  const keyLight = new THREE.DirectionalLight(0xe0f2fe, 1.15);
+  pScene.add(new THREE.AmbientLight(0xffffff, 1.05));
+  const keyLight = new THREE.DirectionalLight(0xfef08a, 1.25);
   keyLight.position.set(3, 4, 5);
   pScene.add(keyLight);
 
-  const rimLight = new THREE.PointLight(0x38bdf8, 0.9, 12);
+  const rimLight = new THREE.PointLight(0xf97316, 1.1, 14);
   rimLight.position.set(-2.5, 1.5, -2.5);
   pScene.add(rimLight);
 
   const base = new THREE.Mesh(
     new THREE.CylinderGeometry(1.15, 1.28, 0.18, 32),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.35 })
+    new THREE.MeshStandardMaterial({ color: 0x451a03, metalness: 0.5, roughness: 0.4 })
   );
-  base.position.y = -1.38;
+  base.position.y = -1.42;
   pScene.add(base);
 
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(1.16, 0.04, 12, 40),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    new THREE.TorusGeometry(1.16, 0.045, 12, 40),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15 })
   );
   ring.rotation.x = Math.PI / 2;
-  ring.position.y = -1.28;
+  ring.position.y = -1.32;
   pScene.add(ring);
 
-  const slab = new THREE.Mesh(
-    new THREE.BoxGeometry(1.75, 2.55, 0.85),
-    [
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.3 }),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.3 }),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.3 }),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.3 }),
-      new THREE.MeshStandardMaterial({ map: hienTex, roughness: 0.45 }),
-      new THREE.MeshStandardMaterial({ map: hienTex, roughness: 0.45 }),
-    ]
-  );
-  pScene.add(slab);
+  const monsterObj = createMonster3DInstance(1.85, 2.7, 0.58);
+  monsterObj.position.y = 0.08;
+  pScene.add(monsterObj);
 
   previewResizeFn = () => {
     const w = wrap.clientWidth;
@@ -1347,12 +1525,15 @@ function initMonsterPreview() {
 
   (function loop() {
     requestAnimationFrame(loop);
-    slab.rotation.y += 0.016;
-    slab.position.y = Math.sin(performance.now() * 0.003) * 0.06;
+    monsterObj.rotation.y += 0.018;
+    monsterObj.position.y = 0.08 + Math.sin(performance.now() * 0.003) * 0.06;
     pRen.render(pScene, pCam);
   })();
 }
 
+// =====================================================================
+// KHỞI TẠO CẢNH GAME & PREVIEW INTRO
+// =====================================================================
 function initGameScene() {
   buildMaze6Rooms();
 
@@ -1360,7 +1541,7 @@ function initGameScene() {
   const isHospital = currentStage === 2;
   const bgHex = isHospital ? 0x0c120e : 0x0b101b;
   scene.background = new THREE.Color(bgHex);
-  scene.fog = new THREE.FogExp2(bgHex, isHospital ? 0.036 : 0.02);
+  scene.fog = new THREE.FogExp2(bgHex, isHospital ? 0.032 : 0.02);
 
   camera = new THREE.PerspectiveCamera(75, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 220);
   renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -1369,8 +1550,8 @@ function initGameScene() {
   container.innerHTML = "";
   container.appendChild(renderer.domElement);
 
-  scene.add(new THREE.AmbientLight(isHospital ? 0xd9e4d2 : 0xffffff, isHospital ? 0.52 : 0.68));
-  const dir = new THREE.DirectionalLight(isHospital ? 0xb7d1b0 : 0xf8fafc, isHospital ? 0.58 : 0.72);
+  scene.add(new THREE.AmbientLight(isHospital ? 0xd9e4d2 : 0xffffff, isHospital ? 0.55 : 0.68));
+  const dir = new THREE.DirectionalLight(isHospital ? 0xb7d1b0 : 0xf8fafc, isHospital ? 0.62 : 0.72);
   dir.position.set(30, 50, 30);
   scene.add(dir);
 
@@ -1392,17 +1573,7 @@ function initGameScene() {
     scene.add(buildSealedDoorFrame(d, theme));
   }
 
-  monsterMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(1.85, 3.1, 0.95),
-    [
-      new THREE.MeshStandardMaterial({ color: 0x111827 }),
-      new THREE.MeshStandardMaterial({ color: 0x111827 }),
-      new THREE.MeshStandardMaterial({ color: 0x111827 }),
-      new THREE.MeshStandardMaterial({ color: 0x111827 }),
-      new THREE.MeshStandardMaterial({ map: hienTex }),
-      new THREE.MeshStandardMaterial({ map: hienTex }),
-    ]
-  );
+  monsterMesh = createMonster3DInstance(1.9, 3.0, 0.65);
   scene.add(monsterMesh);
 
   milkWaveMesh = new THREE.Mesh(
@@ -1413,16 +1584,27 @@ function initGameScene() {
   scene.add(milkWaveMesh);
 
   const sp = gridToWorld(4, 2);
-  player.x = sp.x; player.z = sp.z; player.y = PLAYER_EYE_H; player.vy = 0; player.pitch = 0;
+  player.x = sp.x; player.z = sp.z; player.y = PLAYER_EYE_H; player.vy = 0; player.pitch = 0; player.yaw = 0;
   player.hp = 100; player.keysCount = 0;
 
   const mp = gridToWorld(6, 6);
-  monster.x = mp.x; monster.z = mp.z; monster.y = 1.6;
+  monster.x = mp.x; monster.z = mp.z; monster.y = 1.55;
   monster.speed = isHospital ? 6.55 : 6.25;
   monster.skillTimer = MILK_COOLDOWN; monster.milkActiveTimer = 0;
 
   updateHud();
 }
+
+function finishIntroPreview() {
+  previewActive = false;
+  previewOverlayEl?.classList.add("hidden");
+  hud.classList.remove("hidden");
+  if (!isTouchDevice()) requestGamePointerLock();
+  syncCrosshair();
+  showToast(currentStage === 2 ? "Bệnh Viện Bỏ Hoang — Lấy chìa khóa mở phòng cuối!" : "Màn 1 — Tìm chìa khóa tới Lối Thoát!");
+}
+
+document.getElementById("btn-skip-preview")?.addEventListener("click", finishIntroPreview);
 
 function getPropHeightAt(x, z) {
   let h = 0;
@@ -1469,20 +1651,20 @@ function triggerMilkSkill() {
 }
 
 function drawMinimap() {
-  if (!minimapCtx || !minimapCanvas || !gameRunning) return;
+  if (!minimapCtx || !minimapCanvas || !gameRunning || previewActive) return;
   const w = minimapCanvas.width;
   const h = minimapCanvas.height;
   const cellW = w / COLS;
   const cellH = h / ROWS;
 
   minimapCtx.clearRect(0, 0, w, h);
-  minimapCtx.fillStyle = "#071018";
+  minimapCtx.fillStyle = "#160a03";
   minimapCtx.fillRect(0, 0, w, h);
 
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       if (grid[r][c] === 0) {
-        minimapCtx.fillStyle = currentStage === 2 ? "rgba(132, 204, 22, 0.22)" : "rgba(148, 163, 184, 0.24)";
+        minimapCtx.fillStyle = currentStage === 2 ? "rgba(132, 204, 22, 0.28)" : "rgba(253, 224, 71, 0.22)";
         minimapCtx.fillRect(c * cellW, r * cellH, cellW + 0.3, cellH + 0.3);
       }
     }
@@ -1549,15 +1731,31 @@ function updateHud() {
 
 function endGame(won, msg) {
   gameRunning = false;
+  previewActive = false;
   pointerLocked = false;
   releaseGamePointerLock();
   syncCrosshair();
   resetMobileInputs();
   syncRotateHint();
+  previewOverlayEl?.classList.add("hidden");
   hud.classList.add("hidden");
   endScreen.classList.remove("hidden");
-  document.getElementById("end-title").textContent = won ? "Thoát thành công!" : "Bị hạ gục!";
+
+  const ribbon = document.getElementById("end-ribbon");
+  const title = document.getElementById("end-title");
+  if (ribbon) {
+    ribbon.classList.toggle("winner", won);
+    ribbon.classList.toggle("loser", !won);
+  }
+  if (title) title.textContent = won ? "WINNER" : "LOSER";
   document.getElementById("end-desc").textContent = msg;
+
+  // Mở khóa Màn 2 khi hoàn thành Màn 1
+  if (won && currentStage === 1) {
+    stage2Unlocked = true;
+    try { localStorage.setItem(STORAGE_KEY_UNLOCK_S2, "1"); } catch (_) {}
+    syncStagePickerUI();
+  }
 
   const nextBtn = document.getElementById("btn-next-stage");
   if (nextBtn) {
@@ -1577,6 +1775,46 @@ function update(dt) {
     }
   }
   if (!gameRunning) return;
+
+  // ĐOẠN PREVIEW PHÒNG + QUÁI TRƯỚC KHI BẮT ĐẦU
+  if (previewActive) {
+    previewTimer += dt;
+    const t = Math.min(1, previewTimer / PREVIEW_DURATION);
+
+    monsterMesh.position.set(monster.x, monster.y, monster.z);
+    monsterMesh.rotation.y += dt * 1.8;
+
+    if (t < 0.55) {
+      const k = t / 0.55;
+      if (previewLabelEl) {
+        previewLabelEl.textContent =
+          currentStage === 2 ? "XEM TRƯỚC: DÃY LAN CAN BỆNH VIỆN..." : "XEM TRƯỚC: MÀN 1 TRƯỜNG HỌC...";
+      }
+      const angle = k * Math.PI * 0.85;
+      const roomCenter = gridToWorld(4, 10);
+      camera.position.set(
+        roomCenter.x + Math.cos(angle) * 20,
+        3.2,
+        roomCenter.z + Math.sin(angle) * 14
+      );
+      camera.lookAt(roomCenter.x, 1.5, roomCenter.z);
+    } else {
+      const k = (t - 0.55) / 0.45;
+      if (previewLabelEl) previewLabelEl.textContent = "CẢNH BÁO: SIGMA HƯNG ĐÃ XUẤT HIỆN!";
+      const orbit = k * Math.PI * 1.2;
+      camera.position.set(
+        monster.x + Math.sin(orbit) * 4.8,
+        2.1,
+        monster.z + Math.cos(orbit) * 4.8
+      );
+      camera.lookAt(monster.x, 1.65, monster.z);
+    }
+
+    if (previewTimer >= PREVIEW_DURATION) {
+      finishIntroPreview();
+    }
+    return;
+  }
 
   if (touchState.openPulse > 0) touchState.openPulse = Math.max(0, touchState.openPulse - dt);
   if (input["KeyQ"]) player.yaw += 2.2 * dt;
@@ -1631,14 +1869,14 @@ function update(dt) {
 
   if (exitPos && Math.hypot(player.x - exitPos.x, player.z - exitPos.z) < 2.6) {
     const finalDoor = doors[doors.length - 1];
-    if (currentStage === 2 && finalDoor && finalDoor.locked) {
+    if (finalDoor && finalDoor.locked) {
       showToast("Cửa phòng cuối đang khóa! Hãy lấy chìa khóa để mở.");
     } else {
       endGame(
         true,
         currentStage === 2
-          ? "Chiến thắng Màn 2! Bạn đã mở cửa cuối và thoát khỏi Bệnh Viện Bỏ Hoang!"
-          : "Bạn đã vượt qua Màn 1 (6 phòng) và thoát khỏi SigMa Hưng!"
+          ? "Bạn đã mở cửa cuối và thoát khỏi Dãy Lan Can Bệnh Viện Bỏ Hoang!"
+          : "Bạn đã hoàn thành Màn 1 và MỞ KHÓA Màn 2: Bệnh Viện Bỏ Hoang!"
       );
       return;
     }
@@ -1687,45 +1925,48 @@ function animate() {
 async function startCurrentStage() {
   menuScreen.classList.add("hidden");
   endScreen.classList.add("hidden");
-  hud.classList.remove("hidden");
+  hud.classList.add("hidden");
+  previewOverlayEl?.classList.remove("hidden");
+
   resetMobileInputs();
   initGameScene();
   gameRunning = true;
+  previewActive = true;
+  previewTimer = 0;
   lastTime = performance.now();
+
   if (isTouchDevice()) await requestLandscapeLock();
-  else requestGamePointerLock();
   syncRotateHint();
   syncCrosshair();
-  showToast(currentStage === 2 ? "Màn 2: Bệnh Viện Bỏ Hoang — Tìm chìa khóa mở cửa cuối!" : "Màn 1: Tìm chìa khóa tới Lối Thoát!");
 }
 
-document.getElementById("btn-play").addEventListener("click", startCurrentStage);
-
+document.getElementById("btn-start-game")?.addEventListener("click", startCurrentStage);
+document.getElementById("btn-replay")?.addEventListener("click", startCurrentStage);
 document.getElementById("btn-next-stage")?.addEventListener("click", async () => {
   currentStage = 2;
   syncStagePickerUI();
   await startCurrentStage();
 });
-
 document.getElementById("btn-try-landscape")?.addEventListener("click", async () => { await requestLandscapeLock(); syncRotateHint(); });
 document.getElementById("btn-dismiss-rotate")?.addEventListener("click", () => { dismissRotateHint = true; syncRotateHint(); });
-document.getElementById("btn-back-menu").addEventListener("click", () => {
+document.getElementById("btn-back-menu")?.addEventListener("click", () => {
   releaseGamePointerLock();
   endScreen.classList.add("hidden");
   menuScreen.classList.remove("hidden");
+  showMenuView("menu-home");
 });
 
 window.addEventListener("keydown", (e) => { input[e.code] = true; });
 window.addEventListener("keyup", (e) => { input[e.code] = false; });
 window.addEventListener("mousedown", (e) => {
-  if (!gameRunning || isTouchDevice()) return;
-  if (e.target && e.target.closest("button, .menu-card, #rotate-hint, .hp-bar-wrap, #minimap-wrap, #mc-inventory")) return;
+  if (!gameRunning || previewActive || isTouchDevice()) return;
+  if (e.target && e.target.closest("button, .f-panel, #rotate-hint, .hp-bar-wrap, #minimap-wrap, #mc-inventory, #preview-overlay")) return;
   isDragging = true; prevX = e.clientX;
   if (!pointerLocked) requestGamePointerLock();
 });
 window.addEventListener("mouseup", () => { isDragging = false; });
 window.addEventListener("mousemove", (e) => {
-  if (!gameRunning) return;
+  if (!gameRunning || previewActive) return;
   if (pointerLocked) {
     player.yaw -= e.movementX * 0.0024;
     player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch - e.movementY * 0.0024));
