@@ -42,16 +42,16 @@ body {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: radial-gradient(circle at top, rgba(14, 165, 233, 0.2), rgba(7, 13, 22, 0.95));
+  background: radial-gradient(circle at top, rgba(14, 165, 233, 0.2), rgba(7, 13, 22, 0.96));
 }
 
 .menu-card {
-  width: min(520px, 100%);
+  width: min(540px, 100%);
   padding: 24px;
   border-radius: 18px;
-  background: rgba(15, 23, 42, 0.92);
+  background: rgba(15, 23, 42, 0.94);
   border: 1px solid rgba(148, 163, 184, 0.25);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
   text-align: center;
 }
 
@@ -62,9 +62,34 @@ body {
 }
 
 .subtitle {
-  margin: 6px 0 16px;
+  margin: 6px 0 14px;
   color: #94a3b8;
-  font-size: 14px;
+  font-size: 13.5px;
+}
+
+.stage-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.stage-btn {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: #0b1322;
+  color: #cbd5e1;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.stage-btn.active {
+  background: linear-gradient(135deg, #14532d, #0f766e);
+  border-color: #4ade80;
+  color: #ecfdf5;
+  box-shadow: 0 0 18px rgba(34, 197, 94, 0.28);
 }
 
 .menu-tabs {
@@ -72,10 +97,6 @@ body {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin-bottom: 14px;
-}
-
-.stage-select {
-  margin-bottom: 10px;
 }
 
 .tab-btn {
@@ -123,6 +144,13 @@ body {
   cursor: pointer;
 }
 
+.end-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
 /* HUD */
 #hud {
   position: fixed;
@@ -138,10 +166,10 @@ body {
   right: 12px;
   z-index: 26;
   padding: 5px;
-  background: rgba(7, 16, 24, 0.85);
+  background: rgba(7, 16, 24, 0.88);
   border: 2px solid rgba(148, 163, 184, 0.45);
   border-radius: 10px;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
 }
 
 .minimap-wrap canvas {
@@ -152,16 +180,15 @@ body {
 /* Thanh máu */
 .hp-bar-wrap {
   position: fixed;
-  left: 50%;
-  bottom: 16px;
-  transform: translateX(-50%);
+  top: 12px;
+  left: 12px;
   z-index: 26;
-  width: 240px;
+  width: 220px;
   background: #181c22;
   border: 2px solid #090c10;
   border-radius: 8px;
-  padding: 5px 8px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+  padding: 6px 9px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65);
 }
 
 .hp-bar-label {
@@ -187,45 +214,83 @@ body {
   transition: width 0.15s ease;
 }
 
-/* Ô chìa khóa viền vuông kiểu Minecraft */
+/* Ô chìa khóa viền vuông kiểu Minecraft Inventory */
 .mc-inventory {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 35;
+  pointer-events: auto;
 }
 
 .mc-slot {
+  position: relative;
+  width: 60px;
+  height: 60px;
   display: flex;
   align-items: center;
   justify-content: center;
-  position: relative;
-  width: 58px;
-  height: 58px;
   background: #8b8b8b;
-  border: 3px solid #1e1e1e;
-  box-shadow: inset 3px 3px 0 #373737, inset -3px -3px 0 #ffffff;
+  border-top: 3px solid #373737;
+  border-left: 3px solid #373737;
+  border-right: 3px solid #ffffff;
+  border-bottom: 3px solid #ffffff;
+  box-shadow:
+    inset 0 0 0 2px #555555,
+    0 0 0 3px #161616,
+    0 10px 24px rgba(0, 0, 0, 0.75);
+  image-rendering: pixelated;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
 }
 
-.mc-slot.has-key {
-  background: #9c9268;
-  box-shadow: inset 3px 3px 0 #4d4528, inset -3px -3px 0 #fef08a;
+.mc-slot::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-top: 2px solid #555555;
+  border-left: 2px solid #555555;
+  border-right: 2px solid #c6c6c6;
+  border-bottom: 2px solid #c6c6c6;
+  pointer-events: none;
 }
 
 .mc-key-icon {
-  width: 32px;
-  height: 32px;
-  color: #facc15;
-  filter: drop-shadow(1px 2px 0 #111827);
+  width: 34px;
+  height: 34px;
+  color: #e2e8f0;
+  filter: drop-shadow(2px 2px 0 #1f2937);
+  transition: color 0.15s ease, transform 0.15s ease, filter 0.15s ease;
 }
 
 .mc-count {
   position: absolute;
   right: 4px;
   bottom: 2px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 900;
+  line-height: 1;
   color: #ffffff;
-  text-shadow: 1px 1px 0 #000;
+  text-shadow: 2px 2px 0 #111827, -1px -1px 0 #111827;
+  font-family: "Courier New", monospace;
+}
+
+.mc-slot.has-key {
+  background: #9c946d;
+  border-top-color: #fde047;
+  border-left-color: #fde047;
+  border-right-color: #713f12;
+  border-bottom-color: #713f12;
+  box-shadow:
+    inset 0 0 0 2px #ca8a04,
+    0 0 0 3px #161616,
+    0 0 22px rgba(250, 204, 21, 0.55);
+  transform: scale(1.05);
+}
+
+.mc-slot.has-key .mc-key-icon {
+  color: #facc15;
+  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.9)) drop-shadow(2px 2px 0 #422006);
 }
 
 /* Crosshair & Toast & Milk Alert */
@@ -267,8 +332,8 @@ body {
   transform: translateX(-50%);
   padding: 8px 16px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.92);
-  border: 1px solid rgba(56, 189, 248, 0.5);
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.55);
   font-size: 13px;
   font-weight: 700;
   z-index: 30;
@@ -387,11 +452,9 @@ body {
   cursor: pointer;
 }
 
-/* Tối ưu điện thoại ngang */
 @media (hover: none) and (pointer: coarse) {
   .hp-bar-wrap {
     width: 170px;
-    bottom: 12px;
     padding: 4px 6px;
   }
 
@@ -401,24 +464,6 @@ body {
   }
 }
 
-/* Ép bố cục HUD */
-#hud .hp-bar-wrap {
-  top: 12px !important;
-  left: 12px !important;
-  bottom: auto !important;
-  transform: none !important;
-}
-
-#hud .mc-inventory {
-  display: block !important;
-  left: 50% !important;
-  bottom: 16px !important;
-  transform: translateX(-50%) !important;
-  opacity: 1 !important;
-  visibility: visible !important;
-}
-
-/* Máy tính: ẩn hẳn nút điện thoại */
 @media (hover: hover) and (pointer: fine) {
   #hud .mobile-only,
   #hud #joy-zone,
@@ -427,32 +472,10 @@ body {
   }
 }
 
-/* Điện thoại / giả lập cảm ứng: hiện nút điện thoại */
 @media (hover: none) and (pointer: coarse) {
   #hud .mobile-only,
   #hud #joy-zone,
   #hud .mobile-actions {
     display: block !important;
   }
-}
-
-#hud #mc-inventory {
-  position: fixed !important;
-  left: 50% !important;
-  bottom: 16px !important;
-  top: auto !important;
-  right: auto !important;
-  transform: translateX(-50%) scale(1) !important;
-  width: auto !important;
-  height: auto !important;
-  padding: 4px !important;
-  overflow: visible !important;
-  z-index: 35 !important;
-}
-
-#hud #mc-key-slot {
-  width: 58px !important;
-  height: 58px !important;
-  transform: none !important;
-  overflow: visible !important;
 }
