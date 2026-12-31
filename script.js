@@ -1,5 +1,5 @@
 // =====================================================================
-// SIGMA HƯNG - 1 MÀN MÊ CUNG 6 PHÒNG (NO-GLB + MINIMAP + HP BAR + MC SLOT)
+// SIGMA HƯNG - MÀN 1 (NO-HUD-TEXT + NO-INVENTORY + HP BAR + MINIMAP + 3D KEY)
 // =====================================================================
 
 const CELL = 4.8;
@@ -753,6 +753,7 @@ let previewResizeFn = null;
 const minimapCanvas = document.getElementById("minimap-canvas");
 const minimapCtx = minimapCanvas ? minimapCanvas.getContext("2d") : null;
 const hpBarFill = document.getElementById("hp-bar-fill");
+const hpEl = document.getElementById("hp-val");
 
 const texLoader = new THREE.TextureLoader();
 const hienTex = texLoader.load("hien.png");
@@ -860,7 +861,7 @@ function initMobileControls() {
 
   const maxR = 36;
   const isUiControl = (target) =>
-    Boolean(target && target.closest("#joy-zone, .mobile-actions, .hud-top, .toast, #rotate-hint, #mc-inventory, .bottom-hud, #minimap-wrap"));
+    Boolean(target && target.closest("#joy-zone, .mobile-actions, .hp-bar-wrap, #minimap-wrap, .toast, #rotate-hint"));
 
   const updateJoystick = (touch) => {
     const rect = joyZone.getBoundingClientRect();
@@ -935,8 +936,6 @@ const menuScreen = document.getElementById("menu-screen");
 const endScreen = document.getElementById("end-screen");
 const hud = document.getElementById("hud");
 const milkAlert = document.getElementById("milk-alert");
-const hpEl = document.getElementById("hp-val");
-const keysEl = document.getElementById("keys-val");
 const toastEl = document.getElementById("toast");
 
 function showToast(msg) {
@@ -1136,7 +1135,7 @@ function triggerMilkSkill() {
   setTimeout(() => milkAlert.classList.add("hidden"), 1000);
   monster.milkActiveTimer = 5.0;
   monster.milkTickTimer = 0;
-  showToast("SigMa Hưng PHUN SỮA! Nhảy lên bàn/tủ/bậc ngay!");
+  showToast("PHUN SỮA! Nhảy lên bàn/tủ/bậc ngay!");
 }
 
 function drawMinimap() {
@@ -1210,11 +1209,6 @@ function updateHud() {
   const hp = Math.max(0, Math.min(100, player.hp));
   if (hpEl) hpEl.textContent = Math.ceil(hp);
   if (hpBarFill) hpBarFill.style.width = `${hp}%`;
-
-  if (keysEl) keysEl.textContent = player.keysCount;
-  const keySlot = document.getElementById("mc-key-slot");
-  if (keySlot) keySlot.classList.toggle("has-key", player.keysCount > 0);
-
   drawMinimap();
 }
 
@@ -1312,7 +1306,7 @@ function update(dt) {
     if (monster.milkTickTimer >= 1.0) {
       monster.milkTickTimer -= 1.0;
       const onProp = getPropHeightAt(player.x, player.z) >= 0.55 && player.y >= 2.15;
-      if (!onProp) { player.hp -= 5; showToast("Dính sóng sữa! -5 HP (đứng trên bàn/tủ/bậc để né)"); }
+      if (!onProp) { player.hp -= 5; showToast("Dính sóng sữa! -5 HP"); }
     }
   } else {
     milkWaveMesh.position.y = -5;
@@ -1366,7 +1360,7 @@ window.addEventListener("keydown", (e) => { input[e.code] = true; });
 window.addEventListener("keyup", (e) => { input[e.code] = false; });
 window.addEventListener("mousedown", (e) => {
   if (!gameRunning || isTouchDevice()) return;
-  if (e.target && e.target.closest("button, .hud-top, .menu-card, #rotate-hint, #mc-inventory, .bottom-hud, #minimap-wrap")) return;
+  if (e.target && e.target.closest("button, .menu-card, #rotate-hint, .hp-bar-wrap, #minimap-wrap")) return;
   isDragging = true; prevX = e.clientX;
   if (!pointerLocked) requestGamePointerLock();
 });
