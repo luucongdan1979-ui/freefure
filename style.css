@@ -1,24 +1,19 @@
-/* =====================================================================
-   SIGMA HƯNG - MÊ CUNG 6 PHÒNG (STYLE.CSS CHÍNH)
-   ===================================================================== */
-
 * {
   box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  user-select: none;
-  -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 
 html,
 body {
+  margin: 0;
+  padding: 0;
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #070b14;
+  background: #070d16;
   color: #f8fafc;
-  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  user-select: none;
 }
 
 .hidden {
@@ -28,86 +23,72 @@ body {
 #game-container {
   position: fixed;
   inset: 0;
-  z-index: 1;
+  width: 100%;
+  height: 100%;
 }
 
-/* Màn hình Menu & Kết thúc */
-.screen {
+/* Xóa hoàn toàn phần HUD chữ cũ nếu còn sót */
+.hud-top,
+.mc-inventory,
+.bottom-hud {
+  display: none !important;
+}
+
+/* Menu & End screen */
+.menu-screen {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 50;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 18px;
-  overflow-y: auto;
-  background:
-    radial-gradient(circle at 50% 20%, rgba(56, 189, 248, 0.16), transparent 55%),
-    rgba(6, 10, 19, 0.84);
-  backdrop-filter: blur(8px);
+  padding: 16px;
+  background: radial-gradient(circle at top, rgba(14, 165, 233, 0.2), rgba(7, 13, 22, 0.95));
 }
 
 .menu-card {
-  width: min(560px, 95vw);
-  max-height: 92dvh;
-  overflow-y: auto;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(9, 14, 26, 0.98));
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  border-radius: 20px;
+  width: min(520px, 100%);
   padding: 24px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.25);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  text-align: center;
 }
 
 .menu-card h1 {
-  font-size: clamp(20px, 3.6vw, 28px);
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  margin-bottom: 16px;
-  text-align: center;
-  color: #f8fafc;
+  margin: 0;
+  font-size: 32px;
+  letter-spacing: 0.04em;
 }
 
-.menu-card h2 {
-  font-size: 22px;
-  margin-bottom: 10px;
-  text-align: center;
-}
-
-.menu-card p {
-  color: #cbd5e1;
+.subtitle {
+  margin: 6px 0 16px;
+  color: #94a3b8;
   font-size: 14px;
-  line-height: 1.5;
 }
 
-/* Tabs */
-.tabs {
+.menu-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-bottom: 18px;
+  gap: 8px;
+  margin-bottom: 14px;
 }
 
 .tab-btn {
-  padding: 11px 14px;
-  border-radius: 12px;
+  padding: 10px;
+  border-radius: 10px;
   border: 1px solid rgba(148, 163, 184, 0.25);
-  background: rgba(30, 41, 59, 0.85);
-  color: #e2e8f0;
-  font-size: 14px;
+  background: #0f172a;
+  color: #cbd5e1;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
-}
-
-.tab-btn:hover {
-  border-color: rgba(56, 189, 248, 0.6);
 }
 
 .tab-btn.active {
-  background: linear-gradient(135deg, #0284c7, #2563eb);
+  background: #0284c7;
   border-color: #7dd3fc;
   color: #ffffff;
-  box-shadow: 0 8px 20px rgba(2, 132, 199, 0.35);
 }
 
 .tab-content {
@@ -118,238 +99,260 @@ body {
   display: block;
 }
 
-/* Nút chính */
-#btn-play,
-#btn-back-menu {
+.monster-preview {
   width: 100%;
-  padding: 14px 18px;
-  margin-top: 10px;
+  height: 240px;
+  border-radius: 12px;
+  background: #09101d;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  margin-bottom: 12px;
+}
+
+.btn-primary {
+  width: 100%;
+  padding: 12px 16px;
   border: 0;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #22c55e, #16a34a);
+  border-radius: 12px;
+  background: linear-gradient(135deg, #0ea5e9, #22c55e);
   color: #052e16;
-  font-size: 17px;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 10px 24px rgba(34, 197, 94, 0.28);
-  transition: transform 0.12s ease, filter 0.15s ease;
-}
-
-#btn-play:active,
-#btn-back-menu:active {
-  transform: scale(0.98);
-}
-
-/* Preview quái vật & thẻ kỹ năng */
-#monster-3d-preview {
-  width: 100%;
-  height: 220px;
-  border-radius: 14px;
-  overflow: hidden;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: radial-gradient(circle at center, #172554, #070b14 75%);
-  margin-bottom: 14px;
-}
-
-.skill-card {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  background: rgba(30, 41, 59, 0.72);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  padding: 12px 14px;
-  border-radius: 14px;
-}
-
-.skill-avatar {
-  width: 58px;
-  height: 58px;
-  flex-shrink: 0;
-  object-fit: cover;
-  border-radius: 50%;
-  border: 2px solid #38bdf8;
-  background: #0f172a;
-}
-
-.skill-card strong {
-  display: block;
   font-size: 15px;
-  color: #f8fafc;
-  margin-bottom: 3px;
+  font-weight: 900;
+  cursor: pointer;
 }
 
-/* HUD trong game */
+/* HUD */
 #hud {
   position: fixed;
   inset: 0;
-  z-index: 15;
+  z-index: 20;
   pointer-events: none;
 }
 
-.hud-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
-  padding: 10px 16px;
-  background: rgba(9, 14, 26, 0.76);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
-  backdrop-filter: blur(6px);
-  font-size: 14px;
+/* Minimap góc phải trên cùng */
+.minimap-wrap {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 26;
+  padding: 5px;
+  background: rgba(7, 16, 24, 0.85);
+  border: 2px solid rgba(148, 163, 184, 0.45);
+  border-radius: 10px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
 }
 
+.minimap-wrap canvas {
+  display: block;
+  border-radius: 6px;
+}
+
+/* Thanh máu cạnh dưới giữa màn hình (KHÔNG có inventory) */
+.hp-bar-wrap {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 26;
+  width: 240px;
+  background: #181c22;
+  border: 2px solid #090c10;
+  border-radius: 8px;
+  padding: 5px 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+}
+
+.hp-bar-label {
+  font-size: 12px;
+  font-weight: 900;
+  color: #fecaca;
+  margin-bottom: 4px;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.hp-bar-track {
+  width: 100%;
+  height: 12px;
+  background: #3f1518;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.hp-bar-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #dc2626, #ef4444);
+  transition: width 0.15s ease;
+}
+
+/* Crosshair & Toast & Milk Alert */
 .crosshair {
   position: fixed;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  color: rgba(255, 255, 255, 0.92);
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1;
-  text-shadow: 0 0 8px rgba(0, 0, 0, 0.9);
-}
-
-/* Thông báo & cảnh báo Phun Sữa */
-.toast,
-.milk-alert,
-.rotate-hint {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 50;
-  background: rgba(15, 23, 42, 0.94);
-  border: 1px solid rgba(56, 189, 248, 0.65);
-  border-radius: 14px;
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
-}
-
-.toast {
-  top: 62px;
-  padding: 10px 16px;
-  font-size: 14px;
-  font-weight: 600;
-  pointer-events: none;
+  font-size: 22px;
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 0 6px #000;
 }
 
 .milk-alert {
+  position: fixed;
+  left: 50%;
   top: 24%;
-  padding: 16px 24px;
-  text-align: center;
-  border-color: #f8fafc;
-  pointer-events: none;
-}
-
-.milk-alert img {
-  width: 92px;
-  height: 92px;
-  object-fit: cover;
-  border-radius: 50%;
-  border: 3px solid #38bdf8;
-  margin-bottom: 8px;
-}
-
-.milk-alert div {
+  transform: translate(-50%, -50%);
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: rgba(220, 38, 38, 0.92);
+  border: 2px solid #fecaca;
   font-size: 22px;
   font-weight: 900;
   letter-spacing: 0.06em;
-  color: #ffffff;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
 }
 
-.rotate-hint {
-  bottom: 132px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-  padding: 12px 16px;
-  width: min(440px, 92vw);
+@keyframes milkPopFade {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(0.8); }
+  20% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  100% { opacity: 0; transform: translate(-50%, -70%) scale(0.95); }
 }
 
-.rotate-hint button {
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 0;
-  background: #0284c7;
-  color: #fff;
+.toast {
+  position: fixed;
+  left: 50%;
+  top: 18px;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  font-size: 13px;
   font-weight: 700;
-  cursor: pointer;
+  z-index: 30;
 }
 
-/* Điều khiển cảm ứng */
+/* Joystick trái */
 .joy-zone {
   position: fixed;
   left: 24px;
   bottom: 24px;
-  width: 116px;
-  height: 116px;
+  width: 118px;
+  height: 118px;
   border-radius: 50%;
-  background: rgba(15, 23, 42, 0.45);
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  z-index: 25;
+  background: rgba(15, 23, 42, 0.55);
+  border: 2px solid rgba(148, 163, 184, 0.45);
+  pointer-events: auto;
   touch-action: none;
+  z-index: 25;
 }
 
 .joy-knob {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 46px;
-  height: 46px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
-  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.5);
+  background: radial-gradient(circle at 30% 30%, #7dd3fc, #0284c7);
+  border: 2px solid #e0f2fe;
   transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 
+/* Nút điện thoại hình tam giác góc dưới phải */
 .mobile-actions {
   position: fixed;
   right: 22px;
-  bottom: 28px;
-  display: flex;
-  gap: 12px;
+  bottom: 22px;
+  width: 154px;
+  height: 140px;
+  pointer-events: auto;
   z-index: 25;
 }
 
 .mobile-actions button {
+  position: absolute;
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.28);
-  background: rgba(15, 23, 42, 0.84);
-  color: #f8fafc;
-  font-size: 13px;
-  font-weight: 800;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
   cursor: pointer;
   touch-action: none;
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.5);
 }
 
-.mobile-actions button.active {
-  background: #0284c7;
-  border-color: #7dd3fc;
+.mobile-actions .act-jump {
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  background: linear-gradient(145deg, #4ade80, #16a34a);
+  color: #052e16;
 }
 
-@keyframes milkPopFade {
-  0% {
-    transform: translate(-50%, -20%) scale(0.75);
-    opacity: 0;
-  }
-  20% {
-    transform: translate(-50%, 0%) scale(1.06);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(-50%, -18%) scale(1);
-    opacity: 0;
-  }
+.mobile-actions .act-sprint {
+  left: 0;
+  bottom: 0;
+  background: linear-gradient(145deg, #38bdf8, #0284c7);
 }
 
-/* Ẩn joystick & nút cảm ứng trên máy tính */
-@media (hover: hover) and (pointer: fine) {
-  .joy-zone,
-  .mobile-actions,
-  .rotate-hint {
-    display: none !important;
+.mobile-actions .act-sprint.active {
+  background: linear-gradient(145deg, #7dd3fc, #2563eb);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.75);
+}
+
+.mobile-actions .act-open {
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(145deg, #facc15, #ea580c);
+  color: #1c1917;
+}
+
+/* Gợi ý xoay ngang */
+.rotate-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 150px;
+  transform: translateX(-50%);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid #38bdf8;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rotate-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.rotate-actions button {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: #1e293b;
+  color: #f8fafc;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Tối ưu điện thoại ngang */
+@media (hover: none) and (pointer: coarse) {
+  .hp-bar-wrap {
+    width: 170px;
+    bottom: 12px;
+    padding: 4px 6px;
+  }
+
+  .minimap-wrap {
+    transform: scale(0.82);
+    transform-origin: top right;
   }
 }
