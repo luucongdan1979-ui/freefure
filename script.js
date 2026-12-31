@@ -1,5 +1,5 @@
 // =====================================================================
-// SIGMA HƯNG - 1 MÀN MÊ CUNG 6 PHÒNG (NO-GLB + SEALED DOORS + 3D KEY + MC SLOT)
+// SIGMA HƯNG - 1 MÀN MÊ CUNG 6 PHÒNG (NO-GLB + MINIMAP + HP BAR + MC SLOT)
 // =====================================================================
 
 const CELL = 4.8;
@@ -552,41 +552,53 @@ function populateFurniture6Rooms(scene) {
       addProp(scene, "banletan.glb", "banletan", pA.x, pA.z, { w: 2.9, d: 1.2, standable: true, standY: 1.24 });
       addProp(scene, "tuhoso.glb", "tuhoso", pA.x - 1.5, pA.z - 0.9, { w: 1.3, d: 0.7 });
       addProp(scene, "ghecho.glb", "ghecho", pB.x, pB.z, { w: 2.3, d: 0.8, standable: true, standY: 0.72 });
+      addProp(scene, "ghecho.glb", "ghecho", pB.x, pB.z + 1.35, { w: 2.3, d: 0.8, standable: true, standY: 0.72 });
       addProp(scene, "chaucay.glb", "chaucay", pC.x, pC.z, { w: 1.0, d: 1.0 });
       addProp(scene, "chaucay.glb", "chaucay", pB.x + 1.4, pB.z + 0.9, { w: 0.9, d: 0.9 });
       addProp(scene, "cotden.glb", "cotden", pD.x - 1.2, pD.z, { w: 0.6, d: 0.6 });
       addProp(scene, "thungrac.glb", "thungrac", pD.x, pD.z, { w: 0.7, d: 0.7, blockWalk: false });
       addProp(scene, "dongho.glb", "dongho", center.x, br + 1.2, { w: 0.9, d: 0.25, blockWalk: false });
+      addProp(scene, "canhbao.glb", "canhbao", center.x - 1.6, center.z + 0.4, { w: 0.8, d: 0.8, blockWalk: false });
     } else if (room.theme === "classroom") {
       addProp(scene, "banco.glb", "banco", pA.x, pA.z, { w: 2.3, d: 1.1, standable: true, standY: 1.16 });
       addProp(scene, "gheco.glb", "gheco", pA.x, pA.z + 1.3, { w: 0.9, d: 0.9, standable: true, standY: 0.62 });
       addProp(scene, "banghehs.glb", "banghehs", pB.x, pB.z, { w: 1.9, d: 1.3, standable: true, standY: 1.04 });
       addProp(scene, "banghehs.glb", "banghehs", pC.x, pC.z, { w: 1.9, d: 1.3, standable: true, standY: 1.04 });
+      addProp(scene, "banghehs.glb", "banghehs", pC.x, pC.z - 1.4, { w: 1.9, d: 1.3, standable: true, standY: 1.04 });
       addProp(scene, "kesach.glb", "kesach", pD.x, pD.z, { w: 2.1, d: 0.8 });
       addProp(scene, "tuhoso.glb", "tuhoso", pB.x - 1.4, pB.z, { w: 1.2, d: 0.7 });
       addProp(scene, "bangden.glb", "bangden", center.x, br + 1.2, { w: 3.5, d: 0.25, blockWalk: false });
       addProp(scene, "dongho.glb", "dongho", pD.x, pD.z - 1.2, { w: 0.8, d: 0.25, blockWalk: false });
       addProp(scene, "thungrac.glb", "thungrac", pC.x + 1.5, pC.z, { w: 0.7, d: 0.7, blockWalk: false });
+      addProp(scene, "chaucay.glb", "chaucay", pA.x - 1.3, pA.z - 0.5, { w: 0.9, d: 0.9 });
     } else if (room.theme === "lab") {
       addProp(scene, "banghemaytinh.glb", "banghemaytinh", pA.x, pA.z, { w: 2.2, d: 1.5, standable: true, standY: 1.18 });
       addProp(scene, "banghemaytinh.glb", "banghemaytinh", pB.x, pB.z, { w: 2.2, d: 1.5, standable: true, standY: 1.18 });
       addProp(scene, "banghemaytinh.glb", "banghemaytinh", pC.x, pC.z, { w: 2.2, d: 1.5, standable: true, standY: 1.18 });
       addProp(scene, "serverrack.glb", "serverrack", pD.x, pD.z, { w: 1.3, d: 1.05 });
       addProp(scene, "serverrack.glb", "serverrack", pD.x, pD.z + 1.45, { w: 1.3, d: 1.05 });
+      addProp(scene, "serverrack.glb", "serverrack", pD.x - 1.45, pD.z + 1.45, { w: 1.3, d: 1.05 });
       addProp(scene, "manhinhphu.glb", "manhinhphu", center.x, br + 1.25, { w: 1.5, d: 0.25, blockWalk: false });
       addProp(scene, "ghecho.glb", "ghecho", pD.x - 1.5, pD.z, { w: 2.0, d: 0.8, standable: true, standY: 0.72 });
       addProp(scene, "thungrac.glb", "thungrac", pA.x + 1.5, pA.z, { w: 0.7, d: 0.7, blockWalk: false });
+      addProp(scene, "xeday.glb", "xeday", pC.x + 1.4, pC.z - 0.6, { w: 1.1, d: 0.9, blockWalk: false });
     } else if (room.theme === "library") {
       addProp(scene, "kesach.glb", "kesach", pA.x, pA.z, { w: 2.4, d: 0.9 });
       addProp(scene, "kesach.glb", "kesach", pA.x + 2.5, pA.z, { w: 2.4, d: 0.9, rotY: Math.PI });
+      addProp(scene, "kesach.glb", "kesach", pA.x, pA.z + 1.65, { w: 2.4, d: 0.9 });
+      addProp(scene, "kesach.glb", "kesach", pA.x + 2.5, pA.z + 1.65, { w: 2.4, d: 0.9, rotY: Math.PI });
+      addProp(scene, "kesach.glb", "kesach", pC.x, pC.z, { w: 2.4, d: 0.9, rotY: Math.PI / 2 });
+      addProp(scene, "kesach.glb", "kesach", pC.x + 1.35, pC.z, { w: 2.4, d: 0.9, rotY: -Math.PI / 2 });
+      addProp(scene, "kesach.glb", "kesach", pD.x, pD.z, { w: 2.4, d: 0.9 });
       addProp(scene, "banthuvien.glb", "banthuvien", pB.x, pB.z, { w: 2.65, d: 1.3, standable: true, standY: 1.18 });
       addProp(scene, "denban.glb", "denban", pB.x, pB.z, { w: 0.5, d: 0.5, blockWalk: false });
-      addProp(scene, "ghebac.glb", "ghebac", pC.x, pC.z, { w: 1.1, d: 1.0, standable: true, standY: 0.9 });
-      addProp(scene, "chaucay.glb", "chaucay", pD.x, pD.z, { w: 1.0, d: 1.0 });
-      addProp(scene, "xeday.glb", "xeday", pD.x - 1.3, pD.z, { w: 1.1, d: 0.9, blockWalk: false });
-      addProp(scene, "thungrac.glb", "thungrac", pB.x + 1.7, pB.z, { w: 0.7, d: 0.7, blockWalk: false });
+      addProp(scene, "ghebac.glb", "ghebac", pB.x - 1.3, pB.z + 0.6, { w: 1.1, d: 1.0, standable: true, standY: 0.9 });
+      addProp(scene, "chaucay.glb", "chaucay", pD.x - 1.5, pD.z, { w: 1.0, d: 1.0 });
+      addProp(scene, "xeday.glb", "xeday", pB.x + 1.4, pB.z - 0.6, { w: 1.1, d: 0.9, blockWalk: false });
+      addProp(scene, "thungrac.glb", "thungrac", pB.x + 1.7, pB.z + 0.8, { w: 0.7, d: 0.7, blockWalk: false });
     } else if (room.theme === "storage") {
       addProp(scene, "kesat.glb", "kesat", pA.x, pA.z, { w: 2.4, d: 1.0 });
+      addProp(scene, "kesat.glb", "kesat", pA.x, pA.z + 1.5, { w: 2.4, d: 1.0 });
       addProp(scene, "pallet.glb", "pallet", pA.x + 1.8, pA.z, { w: 1.85, d: 1.4, standable: true, standY: 1.04 });
       addProp(scene, "thunggo.glb", "thunggo", pB.x, pB.z, { w: 1.4, d: 1.4, standable: true, standY: 1.26 });
       addProp(scene, "thungphi.glb", "thungphi", pB.x + 1.3, pB.z, { w: 1.0, d: 1.0, standable: true, standY: 1.2 });
@@ -594,6 +606,7 @@ function populateFurniture6Rooms(scene) {
       addProp(scene, "thang.glb", "thang", pC.x, pC.z, { w: 1.2, d: 1.2, standable: true, standY: 1.56 });
       addProp(scene, "xeday.glb", "xeday", pD.x, pD.z, { w: 1.2, d: 1.0, blockWalk: false });
       addProp(scene, "dochuachay.glb", "dochuachay", center.x + 1.7, center.z, { w: 1.2, d: 0.6, blockWalk: false });
+      addProp(scene, "canhbao.glb", "canhbao", pC.x - 1.2, pC.z + 0.6, { w: 0.8, d: 0.8, blockWalk: false });
     } else if (room.theme === "exit") {
       addProp(scene, "bien.glb", "bien", exitPos.x, exitPos.z - 0.85, { w: 2.25, d: 0.4, blockWalk: false });
       addProp(scene, "denthothat.glb", "denthothat", exitPos.x, exitPos.z + 1.35, { w: 1.6, d: 0.3, blockWalk: false });
@@ -603,6 +616,7 @@ function populateFurniture6Rooms(scene) {
       addProp(scene, "hangrao.glb", "hangrao", pA.x, pA.z + 0.6, { w: 2.25, d: 0.5 });
       addProp(scene, "canhbao.glb", "canhbao", pA.x + 1.35, pA.z - 0.4, { w: 0.8, d: 0.8, blockWalk: false });
       addProp(scene, "xeday.glb", "xeday", pD.x, pD.z - 0.5, { w: 1.2, d: 1.0, blockWalk: false });
+      addProp(scene, "thungphi.glb", "thungphi", pC.x, pC.z, { w: 1.0, d: 1.0, standable: true, standY: 1.2 });
     }
   }
 }
@@ -726,7 +740,7 @@ function applyDoorVisualState(d) {
 }
 
 // =====================================================================
-// Scene, Pointer Lock, Orientation, Mobile Controls & Loop
+// Scene, Minimap, Pointer Lock, Orientation, Mobile Controls & Loop
 // =====================================================================
 let scene, camera, renderer, monsterMesh, milkWaveMesh;
 let gameRunning = false;
@@ -735,6 +749,10 @@ let lastTime = performance.now();
 let animClock = 0;
 let dismissRotateHint = false;
 let previewResizeFn = null;
+
+const minimapCanvas = document.getElementById("minimap-canvas");
+const minimapCtx = minimapCanvas ? minimapCanvas.getContext("2d") : null;
+const hpBarFill = document.getElementById("hp-bar-fill");
 
 const texLoader = new THREE.TextureLoader();
 const hienTex = texLoader.load("hien.png");
@@ -842,7 +860,7 @@ function initMobileControls() {
 
   const maxR = 36;
   const isUiControl = (target) =>
-    Boolean(target && target.closest("#joy-zone, .mobile-actions, .hud-top, .toast, #rotate-hint, #mc-inventory"));
+    Boolean(target && target.closest("#joy-zone, .mobile-actions, .hud-top, .toast, #rotate-hint, #mc-inventory, .bottom-hud, #minimap-wrap"));
 
   const updateJoystick = (touch) => {
     const rect = joyZone.getBoundingClientRect();
@@ -917,11 +935,8 @@ const menuScreen = document.getElementById("menu-screen");
 const endScreen = document.getElementById("end-screen");
 const hud = document.getElementById("hud");
 const milkAlert = document.getElementById("milk-alert");
-const milkStatusEl = document.getElementById("milk-status");
 const hpEl = document.getElementById("hp-val");
 const keysEl = document.getElementById("keys-val");
-const roomNameEl = document.getElementById("room-name");
-const roomIndexEl = document.getElementById("room-index");
 const toastEl = document.getElementById("toast");
 
 function showToast(msg) {
@@ -1124,22 +1139,83 @@ function triggerMilkSkill() {
   showToast("SigMa Hưng PHUN SỮA! Nhảy lên bàn/tủ/bậc ngay!");
 }
 
+function drawMinimap() {
+  if (!minimapCtx || !minimapCanvas || !gameRunning) return;
+  const w = minimapCanvas.width;
+  const h = minimapCanvas.height;
+  const cellW = w / COLS;
+  const cellH = h / ROWS;
+
+  minimapCtx.clearRect(0, 0, w, h);
+  minimapCtx.fillStyle = "#071018";
+  minimapCtx.fillRect(0, 0, w, h);
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (grid[r][c] === 0) {
+        minimapCtx.fillStyle = "rgba(148, 163, 184, 0.24)";
+        minimapCtx.fillRect(c * cellW, r * cellH, cellW + 0.3, cellH + 0.3);
+      }
+    }
+  }
+
+  const toMap = (wx, wz) => ({
+    x: (wx / CELL + COLS / 2) * cellW,
+    y: (wz / CELL + ROWS / 2) * cellH,
+  });
+
+  for (const d of doors) {
+    const p = toMap(d.x, d.z);
+    minimapCtx.fillStyle = d.locked ? "#ef4444" : "#22c55e";
+    minimapCtx.fillRect(p.x - 2, p.y - 2, 4, 4);
+  }
+  for (const k of keys) {
+    if (k.collected) continue;
+    const p = toMap(k.x, k.z);
+    minimapCtx.fillStyle = "#facc15";
+    minimapCtx.beginPath();
+    minimapCtx.arc(p.x, p.y, 2.3, 0, Math.PI * 2);
+    minimapCtx.fill();
+  }
+  if (exitPos) {
+    const p = toMap(exitPos.x, exitPos.z);
+    minimapCtx.strokeStyle = "#4ade80";
+    minimapCtx.lineWidth = 1.5;
+    minimapCtx.beginPath();
+    minimapCtx.arc(p.x, p.y, 3.6, 0, Math.PI * 2);
+    minimapCtx.stroke();
+  }
+
+  const mp = toMap(monster.x, monster.z);
+  minimapCtx.fillStyle = "#f43f5e";
+  minimapCtx.beginPath();
+  minimapCtx.arc(mp.x, mp.y, 3.2, 0, Math.PI * 2);
+  minimapCtx.fill();
+
+  const pp = toMap(player.x, player.z);
+  minimapCtx.save();
+  minimapCtx.translate(pp.x, pp.y);
+  minimapCtx.rotate(-player.yaw);
+  minimapCtx.fillStyle = "#38bdf8";
+  minimapCtx.beginPath();
+  minimapCtx.moveTo(0, -4.5);
+  minimapCtx.lineTo(3.3, 3.5);
+  minimapCtx.lineTo(-3.3, 3.5);
+  minimapCtx.closePath();
+  minimapCtx.fill();
+  minimapCtx.restore();
+}
+
 function updateHud() {
-  hpEl.textContent = Math.max(0, Math.ceil(player.hp));
+  const hp = Math.max(0, Math.min(100, player.hp));
+  if (hpEl) hpEl.textContent = Math.ceil(hp);
+  if (hpBarFill) hpBarFill.style.width = `${hp}%`;
+
   if (keysEl) keysEl.textContent = player.keysCount;
   const keySlot = document.getElementById("mc-key-slot");
   if (keySlot) keySlot.classList.toggle("has-key", player.keysCount > 0);
 
-  const g = worldToGrid(player.x, player.z);
-  const room = getRoomAtGrid(g.r, g.c);
-  roomNameEl.textContent = room.name;
-  roomIndexEl.textContent = room.id;
-
-  if (monster.milkActiveTimer > 0) {
-    milkStatusEl.textContent = `🥛 Sóng sữa: ${monster.milkActiveTimer.toFixed(1)}s (-5 HP/s)`;
-  } else {
-    milkStatusEl.textContent = `🌊 Sữa: Chờ ${Math.max(0, monster.skillTimer).toFixed(1)}s`;
-  }
+  drawMinimap();
 }
 
 function endGame(won, msg) {
@@ -1290,7 +1366,7 @@ window.addEventListener("keydown", (e) => { input[e.code] = true; });
 window.addEventListener("keyup", (e) => { input[e.code] = false; });
 window.addEventListener("mousedown", (e) => {
   if (!gameRunning || isTouchDevice()) return;
-  if (e.target && e.target.closest("button, .hud-top, .menu-card, #rotate-hint, #mc-inventory")) return;
+  if (e.target && e.target.closest("button, .hud-top, .menu-card, #rotate-hint, #mc-inventory, .bottom-hud, #minimap-wrap")) return;
   isDragging = true; prevX = e.clientX;
   if (!pointerLocked) requestGamePointerLock();
 });
