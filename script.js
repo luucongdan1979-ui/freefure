@@ -1,5 +1,6 @@
 // =====================================================================
 // SIGMA HƯNG - MÀN 1 (TRƯỜNG HỌC) & MÀN 2 (HÀNH LANG BỆNH VIỆN BỎ HOANG)
+// Hỗ trợ nạp model .glb qua GLTFLoader + cache + fallback 3D chi tiết
 // =====================================================================
 
 const CELL = 4.8;
@@ -7,10 +8,17 @@ const WALL_H = 4.2;
 const PLAYER_EYE_H = 1.65;
 const MILK_COOLDOWN = 10.0;
 
+const GLB_DIRS = {
+  1: "./models/school/",
+  2: "./models/hospital/",
+};
+
+const gltfLoader = typeof THREE.GLTFLoader === "function" ? new THREE.GLTFLoader() : null;
+const glbCache = new Map();
+
 let currentStage = 1;
 
 const ROOM_THEMES = {
-  // Màn 1: Trường học
   lobby:     { floor: 0x3b4656, wall: 0x5c6b80, trim: 0x1e293b, light: 0xfff3dc, accent: 0x38bdf8, ceiling: 0x1b2330 },
   classroom: { floor: 0x41524b, wall: 0x627a70, trim: 0x1f3a2e, light: 0xf8fafc, accent: 0x4ade80, ceiling: 0x1d2924 },
   lab:       { floor: 0x25334a, wall: 0x3c5273, trim: 0x0f2942, light: 0xdbeafe, accent: 0x22d3ee, ceiling: 0x111a2b },
@@ -18,7 +26,6 @@ const ROOM_THEMES = {
   storage:   { floor: 0x44464d, wall: 0x5e626b, trim: 0xd97706, light: 0xfef3c7, accent: 0xfacc15, ceiling: 0x232529 },
   exit:      { floor: 0x253d34, wall: 0x3b6152, trim: 0x16a34a, light: 0xdcfce7, accent: 0x22c55e, ceiling: 0x12241d },
 
-  // Màn 2: Bệnh viện bỏ hoang (tông bê tông ố bẩn, rêu mốc, nẹp xanh nhạt)
   hosp_corridor: { floor: 0x2c3235, wall: 0x5a5e56, trim: 0x1e3a4c, light: 0xcbd5e1, accent: 0x60a5fa, ceiling: 0x1e2326 },
   hosp_ward:     { floor: 0x2a3133, wall: 0x525952, trim: 0x0f766e, light: 0xbae6fd, accent: 0x2dd4bf, ceiling: 0x192022 },
   hosp_triage:   { floor: 0x2f3538, wall: 0x616359, trim: 0x334155, light: 0xe2e8f0, accent: 0x38bdf8, ceiling: 0x1b2024 },
@@ -44,305 +51,267 @@ const STAGE_ROOMS = {
   ],
 };
 
-function getRooms() {
-  return STAGE_ROOMS[currentStage] || STAGE_ROOMS[1];
-}
+function getRooms() { return STAGE_ROOMS[currentStage] || STAGE_ROOMS[1]; }
 
-const ROOM_R = 8;
-const ROOM_C = 8;
-const ROWS = ROOM_R * 2;
-const COLS = ROOM_C * 3;
-
+const ROOM_R = 8, ROOM_C = 8, ROWS = ROOM_R * 2, COLS = ROOM_C * 3;
 const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(1));
-const elevatedProps = [];
-const propColliders = [];
-const keys = [];
-const doors = [];
-const animatedMeshes = [];
+const elevatedProps = [], propColliders = [], keys = [], doors = [], animatedMeshes = [];
 let exitPos = null;
 
 function makeKey3D() {
   const g = new THREE.Group();
-  const gold = new THREE.MeshStandardMaterial({
-    color: 0xfacc15, emissive: 0x854d0e, emissiveIntensity: 0.45, metalness: 0.88, roughness: 0.22,
-  });
-  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.055, 12, 24), gold);
-  bow.position.set(-0.28, 0, 0);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.56, 12), gold);
-  shaft.rotation.z = Math.PI / 2; shaft.position.set(0.18, 0, 0);
+  const gold = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, emissiveIntensity: 0.45, metalness: 0.88, roughness: 0.22 });
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.055, 12, 24), gold); bow.position.set(-0.28, 0, 0);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.56, 12), gold); shaft.rotation.z = Math.PI / 2; shaft.position.set(0.18, 0, 0);
   const t1 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.17, 0.06), gold); t1.position.set(0.32, -0.1, 0);
   const t2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.06), gold); t2.position.set(0.43, -0.12, 0);
-  g.add(bow, shaft, t1, t2);
-  g.rotation.z = 0.25;
+  g.add(bow, shaft, t1, t2); g.rotation.z = 0.25;
   return g;
 }
 
+function makeWoodTex(baseHex = "#8f5a2e", grainHex = "#4a2910") {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 256;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = baseHex; ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = grainHex; ctx.globalAlpha = 0.25;
+  for (let i = 0; i < 42; i++) {
+    ctx.lineWidth = 1 + (i % 3);
+    ctx.beginPath();
+    const y = (i / 42) * 256;
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(80, y + ((i % 2 ? 1 : -1) * 8), 170, y - 6, 256, y + 3);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+const TEX_WOOD = makeWoodTex("#8f5a2e", "#4a2910");
+const TEX_DARK_WOOD = makeWoodTex("#4a301f", "#24150c");
+
 function makeTileTexture(baseHex, lineHex, accentHex, gritty = false) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
+  const canvas = document.createElement("canvas"); canvas.width = 256; canvas.height = 256;
   const ctx = canvas.getContext("2d");
-
-  ctx.fillStyle = "#" + baseHex.toString(16).padStart(6, "0");
-  ctx.fillRect(0, 0, 256, 256);
-
-  ctx.strokeStyle = "#" + lineHex.toString(16).padStart(6, "0");
-  ctx.lineWidth = 4;
-  ctx.strokeRect(2, 2, 252, 252);
-
+  ctx.fillStyle = "#" + baseHex.toString(16).padStart(6, "0"); ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = "#" + lineHex.toString(16).padStart(6, "0"); ctx.lineWidth = 4; ctx.strokeRect(2, 2, 252, 252);
   if (gritty) {
     for (let i = 0; i < 420; i++) {
-      const x = (i * 73) % 256;
-      const y = (i * 137) % 256;
-      const r = 1 + (i % 5);
       ctx.fillStyle = i % 2 === 0 ? "rgba(15,23,42,0.22)" : "rgba(120,113,108,0.14)";
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc((i * 73) % 256, (i * 137) % 256, 1 + (i % 5), 0, Math.PI * 2); ctx.fill();
     }
   } else {
-    ctx.fillStyle = "rgba(255,255,255,0.04)";
-    ctx.fillRect(0, 0, 128, 128);
-    ctx.fillRect(128, 128, 128, 128);
+    ctx.fillStyle = "rgba(255,255,255,0.04)"; ctx.fillRect(0, 0, 128, 128); ctx.fillRect(128, 128, 128, 128);
   }
-
-  ctx.fillStyle = "#" + accentHex.toString(16).padStart(6, "0");
-  ctx.globalAlpha = gritty ? 0.12 : 0.22;
-  ctx.fillRect(122, 122, 12, 12);
-  ctx.globalAlpha = 1;
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(ROOM_C, ROOM_R);
+  ctx.fillStyle = "#" + accentHex.toString(16).padStart(6, "0"); ctx.globalAlpha = gritty ? 0.12 : 0.22; ctx.fillRect(122, 122, 12, 12); ctx.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(canvas); tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(ROOM_C, ROOM_R);
   return tex;
 }
 
 function makeGrimyWallTexture(baseHex, stainHex) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
+  const canvas = document.createElement("canvas"); canvas.width = 256; canvas.height = 256;
   const ctx = canvas.getContext("2d");
-
-  ctx.fillStyle = "#" + baseHex.toString(16).padStart(6, "0");
-  ctx.fillRect(0, 0, 256, 256);
-
-  // Vệt ẩm mốc chảy từ trên xuống như hành lang bệnh viện bỏ hoang
+  ctx.fillStyle = "#" + baseHex.toString(16).padStart(6, "0"); ctx.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 28; i++) {
-    const x = (i * 37 + 11) % 256;
-    const h = 70 + ((i * 53) % 170);
+    const x = (i * 37 + 11) % 256, h = 70 + ((i * 53) % 170);
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, "rgba(20, 25, 22, 0.55)");
-    grad.addColorStop(1, "rgba(20, 25, 22, 0)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(x, 0, 8 + (i % 14), h);
+    grad.addColorStop(0, "rgba(20, 25, 22, 0.55)"); grad.addColorStop(1, "rgba(20, 25, 22, 0)");
+    ctx.fillStyle = grad; ctx.fillRect(x, 0, 8 + (i % 14), h);
   }
-
-  ctx.fillStyle = "#" + stainHex.toString(16).padStart(6, "0");
-  ctx.globalAlpha = 0.24;
-  for (let i = 0; i < 16; i++) {
-    ctx.beginPath();
-    ctx.arc((i * 61) % 256, (i * 97) % 256, 10 + (i % 24), 0, Math.PI * 2);
-    ctx.fill();
-  }
+  ctx.fillStyle = "#" + stainHex.toString(16).padStart(6, "0"); ctx.globalAlpha = 0.24;
+  for (let i = 0; i < 16; i++) { ctx.beginPath(); ctx.arc((i * 61) % 256, (i * 97) % 256, 10 + (i % 24), 0, Math.PI * 2); ctx.fill(); }
   ctx.globalAlpha = 1;
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
+  const tex = new THREE.CanvasTexture(canvas); tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
 
 function makeCeilingGridTexture() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
+  const canvas = document.createElement("canvas"); canvas.width = 256; canvas.height = 256;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#2b3035";
-  ctx.fillRect(0, 0, 256, 256);
-  ctx.strokeStyle = "#0f1418";
-  ctx.lineWidth = 4;
-  for (let i = 0; i <= 256; i += 32) {
-    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 3);
+  ctx.fillStyle = "#2b3035"; ctx.fillRect(0, 0, 256, 256); ctx.strokeStyle = "#0f1418"; ctx.lineWidth = 4;
+  for (let i = 0; i <= 256; i += 32) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke(); }
+  const tex = new THREE.CanvasTexture(canvas); tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 3);
   return tex;
 }
 
 function makeHazardTexture() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 128; canvas.height = 32;
+  const canvas = document.createElement("canvas"); canvas.width = 128; canvas.height = 32;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#eab308"; ctx.fillRect(0, 0, 128, 32);
-  ctx.fillStyle = "#111827";
-  for (let x = -32; x < 160; x += 24) {
-    ctx.beginPath(); ctx.moveTo(x, 32); ctx.lineTo(x + 12, 32); ctx.lineTo(x + 24, 0); ctx.lineTo(x + 12, 0); ctx.closePath(); ctx.fill();
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(6, 1);
+  ctx.fillStyle = "#eab308"; ctx.fillRect(0, 0, 128, 32); ctx.fillStyle = "#111827";
+  for (let x = -32; x < 160; x += 24) { ctx.beginPath(); ctx.moveTo(x, 32); ctx.lineTo(x + 12, 32); ctx.lineTo(x + 24, 0); ctx.lineTo(x + 12, 0); ctx.closePath(); ctx.fill(); }
+  const tex = new THREE.CanvasTexture(canvas); tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(6, 1);
   return tex;
 }
 
 function makeDetailedProp(type) {
   const g = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: 0x9a6434, roughness: 0.72 });
-  const darkWood = new THREE.MeshStandardMaterial({ color: 0x54341c, roughness: 0.82 });
-  const metal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.4 });
-  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.65, roughness: 0.35 });
-  const screenMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.25 });
-  const whiteMed = new THREE.MeshStandardMaterial({ color: 0xd6dde0, roughness: 0.65 });
-  const redCross = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x6b1414, roughness: 0.45 });
-  const tealMed = new THREE.MeshStandardMaterial({ color: 0x2b6e6d, roughness: 0.7 });
-  const tarpGreen = new THREE.MeshStandardMaterial({ color: 0x2f6f5e, roughness: 0.62 });
-  const curtainBlue = new THREE.MeshStandardMaterial({ color: 0x4f7f94, roughness: 0.85, side: THREE.DoubleSide });
+  const wood = new THREE.MeshStandardMaterial({ map: TEX_WOOD, roughness: 0.72, metalness: 0.05 });
+  const darkWood = new THREE.MeshStandardMaterial({ map: TEX_DARK_WOOD, roughness: 0.8, metalness: 0.06 });
+  const metal = new THREE.MeshStandardMaterial({ color: 0x3b4859, metalness: 0.65, roughness: 0.36 });
+  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.72, roughness: 0.32 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.88, roughness: 0.2 });
+  const whiteMed = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.58, metalness: 0.08 });
+  const creamSheet = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.88 });
+  const tealMed = new THREE.MeshStandardMaterial({ color: 0x1f6e6c, roughness: 0.62 });
+  const tarpGreen = new THREE.MeshStandardMaterial({ color: 0x2d6a58, roughness: 0.55 });
+  const redCross = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x6b1414, roughness: 0.4 });
+  const screenGlow = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  const greenGlow = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+  const glass = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.42, roughness: 0.12 });
 
-  const addPart = (w, h, d, mat, x, y, z, rx = 0, ry = 0) => {
+  const box = (w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.position.set(x, y, z); m.rotation.set(rx, ry, 0);
-    g.add(m); return m;
+    m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m;
+  };
+  const cyl = (rt, rb, h, seg, mat, x, y, z, rx = 0, rz = 0) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+    m.position.set(x, y, z); m.rotation.set(rx, 0, rz); g.add(m); return m;
   };
 
   if (type === "banletan") {
-    addPart(2.9, 1.12, 1.16, wood, 0, 0.56, 0);
-    addPart(0.92, 0.52, 0.08, darkMetal, -0.55, 1.49, -0.26);
-    addPart(0.82, 0.42, 0.04, screenMat, -0.55, 1.49, -0.21);
+    box(2.9, 1.12, 1.14, wood, 0, 0.56, 0); box(3.04, 0.1, 1.28, darkWood, 0, 1.17, 0);
+    box(0.92, 0.54, 0.07, darkMetal, -0.58, 1.52, -0.26); box(0.82, 0.44, 0.03, screenGlow, -0.58, 1.52, -0.22);
+    box(0.42, 0.1, 0.3, creamSheet, 0.65, 1.27, 0.05);
   } else if (type === "ghecho") {
-    // Hàng ghế chờ bệnh viện như ảnh
-    addPart(2.6, 0.12, 0.68, tealMed, 0, 0.56, 0);
-    addPart(2.6, 0.52, 0.1, tealMed, 0, 0.88, -0.29);
-    [-1.15, 0, 1.15].forEach((x) => addPart(0.1, 0.56, 0.66, steel, x, 0.28, 0));
-  } else if (type === "chaucay") {
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.33, 0.66, 16), new THREE.MeshStandardMaterial({ color: 0x9a3412 }));
-    pot.position.y = 0.33;
-    const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.56, 0), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
-    leaf.position.y = 1.12;
-    g.add(pot, leaf);
-  } else if (type === "thungrac") {
-    const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.29, 0.76, 16), metal); bin.position.y = 0.38; g.add(bin);
+    for (let i = -1.5; i <= 1.5; i += 1) { box(0.58, 0.09, 0.56, tealMed, i * 0.68, 0.56, 0.02); box(0.58, 0.48, 0.09, tealMed, i * 0.68, 0.84, -0.26, -0.12); }
+    [-1.16, 0, 1.16].forEach((x) => { box(0.08, 0.48, 0.52, steel, x, 0.24, 0); box(0.07, 0.24, 0.46, metal, x, 0.72, 0.02); });
   } else if (type === "banco") {
-    addPart(2.3, 0.12, 1.08, wood, 0, 1.08, 0);
+    box(2.34, 0.1, 1.08, wood, 0, 1.08, 0); box(2.1, 0.58, 0.88, darkWood, 0, 0.76, -0.02);
+    [[-1.06, -0.46], [1.06, -0.46], [-1.06, 0.46], [1.06, 0.46]].forEach(([x, z]) => box(0.08, 1.08, 0.08, metal, x, 0.54, z));
   } else if (type === "banghehs") {
-    addPart(1.9, 0.1, 0.78, wood, 0, 0.98, -0.25);
-    addPart(1.9, 0.1, 0.64, wood, 0, 0.55, 0.42);
+    box(1.94, 0.09, 0.74, wood, 0, 0.98, -0.28); box(1.94, 0.08, 0.56, wood, 0, 0.54, 0.42); box(1.94, 0.34, 0.07, wood, 0, 0.76, 0.68);
   } else if (type === "banghemaytinh") {
-    addPart(2.2, 0.12, 0.98, wood, 0, 1.1, -0.15);
-    addPart(0.88, 0.52, 0.07, darkMetal, 0, 1.44, -0.38);
-    addPart(0.79, 0.44, 0.03, screenMat, 0, 1.44, -0.34);
-  } else if (type === "dongho") {
-    const face = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.16, 24), whiteMed);
-    face.rotation.x = Math.PI / 2; face.position.y = 2.6; g.add(face);
-  } else if (type === "bangden") {
-    addPart(3.55, 1.42, 0.16, new THREE.MeshStandardMaterial({ color: 0x064e3b }), 0, 2.15, 0);
+    box(2.24, 0.1, 0.98, wood, 0, 1.08, -0.15); box(0.92, 0.54, 0.07, darkMetal, -0.2, 1.46, -0.36); box(0.82, 0.44, 0.03, screenGlow, -0.2, 1.46, -0.32);
+    box(0.32, 0.58, 0.54, darkMetal, 0.74, 1.42, -0.24);
   } else if (type === "kesach") {
-    addPart(2.36, 2.5, 0.12, darkWood, 0, 1.25, -0.35);
-    [0.12, 0.76, 1.4, 2.04, 2.5].forEach((y) => addPart(2.4, 0.09, 0.78, darkWood, 0, y, 0));
-  } else if (type === "banthuvien") {
-    addPart(2.65, 0.14, 1.28, wood, 0, 1.1, 0);
-  } else if (type === "den") {
-    addPart(1.9, 0.1, 0.62, metal, 0, WALL_H - 0.1, 0);
-    addPart(1.74, 0.08, 0.46, new THREE.MeshBasicMaterial({ color: 0xdbeafe }), 0, WALL_H - 0.18, 0);
-  } else if (type === "thunggo") {
-    addPart(1.38, 1.24, 1.38, new THREE.MeshStandardMaterial({ color: 0xa16207 }), 0, 0.62, 0);
-  } else if (type === "kesat") {
-    [0.12, 0.72, 1.32, 1.92, 2.42].forEach((y) => addPart(2.38, 0.08, 0.98, steel, 0, y, 0));
-  } else if (type === "pallet") {
-    addPart(1.85, 0.16, 1.44, wood, 0, 0.08, 0);
-    addPart(1.56, 0.88, 1.18, new THREE.MeshStandardMaterial({ color: 0xca8a04 }), 0, 0.6, 0);
-  } else if (type === "thungphi") {
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 1.2, 18), redCross); drum.position.y = 0.6; g.add(drum);
-  } else if (type === "dochuachay") {
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.92, 14), redCross); tank.position.y = 0.46; g.add(tank);
-    addPart(0.55, 0.7, 0.14, redCross, 0, 1.35, -0.15);
-  } else if (type === "bien") {
-    addPart(2.2, 0.68, 0.24, new THREE.MeshBasicMaterial({ color: 0x16a34a }), 0, 2.95, 0);
-  } else if (type === "canhbao") {
-    addPart(0.46, 1.18, 0.46, new THREE.MeshStandardMaterial({ color: 0xf59e0b }), 0, 0.59, 0);
-  } else if (type === "hangrao") {
-    addPart(2.25, 0.22, 0.22, new THREE.MeshStandardMaterial({ map: makeHazardTexture() }), 0, 0.96, 0);
-  } else if (type === "tham") {
-    addPart(2.9, 0.04, 1.88, new THREE.MeshStandardMaterial({ color: 0x1d4ed8 }), 0, 0.02, 0);
-  } else if (type === "cotden") {
-    addPart(0.14, 2.95, 0.14, metal, 0, 1.52, 0);
-    const bulb = addPart(0.38, 0.38, 0.38, new THREE.MeshBasicMaterial({ color: 0xfef08a }), 0, 3.06, 0);
-    animatedMeshes.push({ mesh: bulb, type: "pulse" });
+    box(2.38, 2.52, 0.12, darkWood, 0, 1.26, -0.36);
+    const bookColors = [0xef4444, 0x3b82f6, 0x22c55e, 0xf59e0b, 0xa855f7];
+    [0.12, 0.74, 1.36, 1.98, 2.5].forEach((y, ri) => {
+      box(2.42, 0.08, 0.8, darkWood, 0, y, 0);
+      if (y < 2.4) for (let i = -4; i <= 4; i++) box(0.19, 0.42, 0.48, new THREE.MeshStandardMaterial({ color: bookColors[(i + ri + 15) % bookColors.length] }), i * 0.23, y + 0.25, 0.04);
+    });
+  } else if (type === "chaucay") {
+    cyl(0.46, 0.32, 0.66, 16, new THREE.MeshStandardMaterial({ color: 0x9a3412 }), 0, 0.33, 0);
+    const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.58, 0), new THREE.MeshStandardMaterial({ color: 0x16a34a })); leaf.position.y = 1.16; g.add(leaf);
   } else if (type === "serverrack") {
-    addPart(1.32, 2.45, 1.08, darkMetal, 0, 1.225, 0);
-  } else if (type === "denban") {
-    addPart(0.36, 0.15, 0.26, new THREE.MeshBasicMaterial({ color: 0xfde68a }), 0, 0.59, 0);
-  } else if (type === "denthothat") {
-    const sign = addPart(1.55, 0.44, 0.18, new THREE.MeshBasicMaterial({ color: 0x16a34a }), 0, 2.86, 0);
-    animatedMeshes.push({ mesh: sign, type: "pulse" });
-  } else if (type === "tuhoso") {
-    addPart(1.3, 1.85, 0.68, steel, 0, 0.925, 0);
-  } else if (type === "manhinhphu") {
-    addPart(1.45, 0.82, 0.1, darkMetal, 0, 2.25, 0);
-    addPart(1.34, 0.72, 0.04, new THREE.MeshBasicMaterial({ color: 0x0ea5e9 }), 0, 2.25, 0.05);
-
-  // ---------------- ĐỒ VẬT BỆNH VIỆN ĐẶC TRƯNG (MÀN 2) ----------------
-  } else if (type === "xelan") {
-    addPart(0.82, 0.1, 0.78, darkMetal, 0, 0.58, 0);
-    addPart(0.82, 0.72, 0.1, darkMetal, 0, 0.96, -0.34);
-    [-0.36, 0.36].forEach((x) => addPart(0.08, 0.56, 0.68, steel, x, 0.32, 0));
-    const w1 = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.04, 8, 18), darkMetal); w1.position.set(0.45, 0.38, 0.12);
-    const w2 = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.04, 8, 18), darkMetal); w2.position.set(-0.45, 0.38, 0.12);
-    g.add(w1, w2);
-  } else if (type === "cangphu") {
-    // Cáng đẩy phủ bạt xanh như ảnh
-    addPart(2.25, 0.14, 0.98, steel, 0, 0.78, 0);
-    const tarp = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.32, 0.86), tarpGreen);
-    tarp.position.set(0, 0.98, 0); tarp.rotation.z = 0.04; g.add(tarp);
-    [-0.95, 0.95].forEach((x) => { addPart(0.08, 0.76, 0.08, steel, x, 0.38, -0.4); addPart(0.08, 0.76, 0.08, steel, x, 0.38, 0.4); });
-  } else if (type === "remngan") {
-    // Rèm ngăn xanh treo trần cuối hành lang
-    const rod = addPart(3.4, 0.07, 0.07, steel, 0, 3.15, 0);
-    const cloth = addPart(3.32, 2.35, 0.12, curtainBlue, 0, 1.95, 0);
-    void rod; void cloth;
-  } else if (type === "xemonitor") {
-    // Xe đẩy monitor + bình oxy xanh
-    addPart(1.05, 0.92, 0.75, whiteMed, 0, 0.46, 0);
-    addPart(0.95, 0.62, 0.25, darkMetal, 0, 1.48, 0);
-    const scr = addPart(0.82, 0.48, 0.05, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), 0, 1.48, 0.14);
-    animatedMeshes.push({ mesh: scr, type: "blink", offset: 1 });
-    const oxy = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.35, 14), new THREE.MeshStandardMaterial({ color: 0x2563eb }));
-    oxy.position.set(0.32, 2.15, -0.1); g.add(oxy);
-  } else if (type === "giatruyendich") {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 12), steel); pole.position.y = 1.2;
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.12, 16), darkMetal); base.position.y = 0.06;
-    const bag = addPart(0.26, 0.42, 0.16, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), 0.22, 2.05, 0);
-    g.add(pole, base, bag);
+    box(1.34, 2.48, 1.1, darkMetal, 0, 1.24, 0);
+    for (let i = 0; i < 6; i++) { const led = box(0.14, 0.06, 0.04, i % 2 === 0 ? screenGlow : greenGlow, -0.4, 0.4 + i * 0.35, 0.58); animatedMeshes.push({ mesh: led, type: "blink", offset: i }); }
+  } else if (type === "kesat") {
+    [0.12, 0.72, 1.32, 1.92, 2.42].forEach((y) => box(2.4, 0.07, 0.98, steel, 0, y, 0));
+  } else if (type === "thunggo") {
+    box(1.38, 1.24, 1.38, wood, 0, 0.62, 0);
+  } else if (type === "banthuvien") {
+    box(2.68, 0.12, 1.3, wood, 0, 1.1, 0); box(0.56, 0.09, 0.42, new THREE.MeshStandardMaterial({ color: 0x2563eb }), -0.75, 1.2, 0.08);
+  } else if (type === "bangden") {
+    box(3.55, 1.42, 0.14, new THREE.MeshStandardMaterial({ color: 0x064e3b }), 0, 2.15, 0);
+  } else if (type === "pallet") {
+    box(1.88, 0.14, 1.44, wood, 0, 0.07, 0); box(1.52, 0.88, 1.16, new THREE.MeshStandardMaterial({ color: 0xb45309 }), 0, 0.58, 0);
+  } else if (type === "dochuachay") {
+    cyl(0.2, 0.2, 0.86, 16, redCross, 0, 0.43, 0.16); box(0.62, 0.82, 0.28, redCross, 0, 1.55, -0.1);
+  } else if (type === "cotden") {
+    cyl(0.07, 0.09, 2.9, 12, metal, 0, 1.55, 0); const bulb = box(0.38, 0.38, 0.38, new THREE.MeshBasicMaterial({ color: 0xfef08a }), 0, 3.06, 0); animatedMeshes.push({ mesh: bulb, type: "pulse" });
+  } else if (type === "den") {
+    box(1.94, 0.1, 0.64, metal, 0, WALL_H - 0.1, 0); box(1.78, 0.07, 0.48, new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }), 0, WALL_H - 0.17, 0);
+  } else if (type === "tham") {
+    box(2.96, 0.04, 1.92, new THREE.MeshStandardMaterial({ color: 0x1e40af }), 0, 0.02, 0);
+  } else if (type === "bien" || type === "denthothat") {
+    const sign = box(1.85, 0.52, 0.2, new THREE.MeshBasicMaterial({ color: 0x16a34a }), 0, 2.92, 0); animatedMeshes.push({ mesh: sign, type: "pulse" });
+  } else if (type === "hangrao") {
+    box(2.25, 0.22, 0.22, new THREE.MeshStandardMaterial({ map: makeHazardTexture() }), 0, 0.96, 0);
   } else if (type === "giuongbenh") {
-    addPart(2.45, 0.18, 1.18, whiteMed, 0, 0.78, 0);
-    addPart(0.18, 1.32, 1.24, tealMed, -1.16, 0.66, 0);
-    addPart(0.62, 0.16, 0.92, new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }), -0.78, 0.94, 0);
-    addPart(1.25, 0.1, 1.12, tarpGreen, 0.35, 0.9, 0);
-  } else if (type === "xecapcuu") {
-    addPart(2.15, 0.16, 0.96, whiteMed, 0, 0.88, 0);
-    addPart(0.45, 0.24, 0.24, redCross, 0.55, 1.06, 0);
+    box(2.42, 0.16, 1.18, whiteMed, 0, 0.72, 0); box(2.26, 0.14, 1.06, creamSheet, 0, 0.86, 0); box(1.32, 0.12, 1.08, tealMed, 0.34, 0.94, 0);
+    box(0.14, 1.32, 1.24, whiteMed, -1.2, 0.68, 0); box(0.12, 0.98, 1.22, steel, 1.2, 0.54, 0);
+  } else if (type === "cangphu") {
+    box(2.28, 0.12, 0.96, steel, 0, 0.78, 0); box(2.12, 0.32, 0.92, tarpGreen, 0, 0.98, 0, 0.03, 0, 0.04);
+  } else if (type === "xelan") {
+    box(0.76, 0.1, 0.72, darkMetal, 0, 0.58, 0); box(0.76, 0.68, 0.09, darkMetal, 0, 0.94, -0.34, -0.08);
+    [-0.38, 0.38].forEach((x) => { const w = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.045, 10, 22), darkMetal); w.rotation.y = Math.PI / 2; w.position.set(x * 1.18, 0.38, -0.06); g.add(w); });
+  } else if (type === "xemonitor") {
+    box(1.06, 0.92, 0.74, whiteMed, 0, 0.48, 0); const scr = box(0.78, 0.5, 0.04, screenGlow, -0.1, 1.48, 0.09); animatedMeshes.push({ mesh: scr, type: "blink", offset: 1 });
+    cyl(0.18, 0.18, 1.38, 16, new THREE.MeshStandardMaterial({ color: 0x2563eb }), 0.34, 2.02, -0.14);
   } else if (type === "tuthuoc") {
-    addPart(2.2, 2.45, 0.76, whiteMed, 0, 1.225, 0);
-    addPart(0.68, 0.22, 0.08, redCross, 0, 2.02, 0.4);
-    addPart(0.22, 0.68, 0.08, redCross, 0, 2.02, 0.4);
+    box(2.24, 2.48, 0.78, whiteMed, 0, 1.24, 0); box(1.94, 0.88, 0.06, glass, 0, 1.32, 0.4);
+    box(0.66, 0.2, 0.08, redCross, 0, 2.08, 0.41); box(0.2, 0.66, 0.08, redCross, 0, 2.08, 0.41);
+  } else if (type === "giatruyendich") {
+    cyl(0.045, 0.045, 2.42, 12, steel, 0, 1.21, 0); box(0.24, 0.42, 0.14, screenGlow, 0.24, 2.08, 0);
+  } else if (type === "remngan") {
+    for (let i = -3; i <= 3; i++) box(0.46, 2.38, 0.1, new THREE.MeshStandardMaterial({ color: 0x4f7f94 }), i * 0.47, 1.94, (i % 2) * 0.06);
+  } else if (type === "xecapcuu") {
+    box(2.18, 0.16, 0.98, whiteMed, 0, 0.88, 0); box(0.46, 0.24, 0.24, redCross, 0.55, 1.06, 0);
   } else if (type === "binho") {
-    addPart(1.15, 1.05, 1.15, whiteMed, 0, 0.525, 0);
-    addPart(1.22, 0.14, 1.22, redCross, 0, 0.82, 0);
+    box(1.18, 1.05, 1.18, whiteMed, 0, 0.525, 0); box(1.24, 0.14, 1.24, redCross, 0, 0.84, 0);
   } else if (type === "bangchu") {
-    addPart(2.4, 0.58, 0.2, new THREE.MeshBasicMaterial({ color: 0x0f766e }), 0, 2.95, 0);
-    addPart(0.44, 0.14, 0.24, redCross, -0.88, 2.95, 0.03);
-    addPart(0.14, 0.44, 0.24, redCross, -0.88, 2.95, 0.03);
+    box(2.42, 0.6, 0.2, new THREE.MeshBasicMaterial({ color: 0x0f766e }), 0, 2.95, 0);
   } else {
-    addPart(1.4, 1.0, 1.0, wood, 0, 0.5, 0);
+    box(1.4, 1.0, 1.0, wood, 0, 0.5, 0);
   }
   return g;
 }
 
-function addProp(scene, _fileName, type, x, z, { w = 1.6, d = 1.0, rotY = 0, standable = false, standY = 1.15, blockWalk = true }) {
-  const holder = new THREE.Group(); scene.add(holder);
-  const fb = makeDetailedProp(type); fb.position.set(x, 0, z); fb.rotation.y = rotY; holder.add(fb);
+function fitModelToFootprint(obj, targetW, targetD) {
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const sx = size.x > 0.001 ? targetW / size.x : 1;
+  const sz = size.z > 0.001 ? targetD / size.z : 1;
+  const scale = Math.min(sx, sz) * 0.95;
+  if (Number.isFinite(scale) && scale > 0.01 && scale < 50) obj.scale.multiplyScalar(scale);
+
+  const box2 = new THREE.Box3().setFromObject(obj);
+  obj.position.y -= box2.min.y;
+}
+
+function loadGlbCached(url, onLoaded, onError) {
+  if (!gltfLoader) { onError?.(); return; }
+  if (glbCache.has(url)) {
+    const entry = glbCache.get(url);
+    if (entry.status === "ready") { onLoaded(entry.scene.clone(true)); return; }
+    if (entry.status === "fail") { onError?.(); return; }
+    entry.queue.push({ onLoaded, onError });
+    return;
+  }
+  const entry = { status: "loading", scene: null, queue: [{ onLoaded, onError }] };
+  glbCache.set(url, entry);
+
+  gltfLoader.load(
+    url,
+    (gltf) => {
+      entry.status = "ready";
+      entry.scene = gltf.scene;
+      entry.queue.forEach((cb) => cb.onLoaded(gltf.scene.clone(true)));
+      entry.queue.length = 0;
+    },
+    undefined,
+    () => {
+      entry.status = "fail";
+      entry.queue.forEach((cb) => cb.onError?.());
+      entry.queue.length = 0;
+    }
+  );
+}
+
+function addProp(scene, fileName, type, x, z, { w = 1.6, d = 1.0, rotY = 0, standable = false, standY = 1.15, blockWalk = true }) {
+  const holder = new THREE.Group();
+  holder.position.set(x, 0, z);
+  holder.rotation.y = rotY;
+  scene.add(holder);
+
+  const fallback = makeDetailedProp(type);
+  holder.add(fallback);
+
+  const dir = GLB_DIRS[currentStage] || GLB_DIRS[1];
+  if (fileName) {
+    loadGlbCached(
+      `${dir}${fileName}`,
+      (glbScene) => {
+        holder.remove(fallback);
+        fitModelToFootprint(glbScene, w, d);
+        holder.add(glbScene);
+      },
+      () => {}
+    );
+  }
+
   if (standable) elevatedProps.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, topY: standY });
   if (blockWalk) propColliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, blockWalk: true });
 }
@@ -362,47 +331,19 @@ function buildMaze6Rooms() {
   elevatedProps.length = 0; propColliders.length = 0; keys.length = 0; doors.length = 0; animatedMeshes.length = 0;
 
   if (currentStage === 2) {
-    // BỐ CỤC MÀN 2: HÀNH LANG BỆNH VIỆN DÀI + NHÁNH NGANG (KHÔNG DÙNG LẠI Ô PHÒNG MÀN 1)
-    for (let r = 1; r < ROWS - 1; r++) {
-      grid[r][3] = 0; grid[r][4] = 0; // Hành lang dọc chính phía tây
-      grid[r][19] = 0; grid[r][20] = 0; // Hành lang dọc chính phía đông
-    }
-    for (let c = 3; c <= 20; c++) {
-      grid[2][c] = 0; grid[3][c] = 0;   // Hành lang ngang trên
-      grid[7][c] = 0; grid[8][c] = 0;   // Hành lang ngang giữa
-      grid[12][c] = 0; grid[13][c] = 0; // Hành lang ngang dưới
-    }
-    // Các buồng bệnh mở ra từ 2 hành lang chính
-    const pockets = [
-      [4, 5, 6, 10], [4, 5, 13, 17],
-      [9, 11, 6, 11], [9, 11, 14, 18],
-      [1, 1, 8, 16], [14, 14, 7, 17],
-    ];
-    for (const [r0, r1, c0, c1] of pockets) {
+    for (let r = 1; r < ROWS - 1; r++) { grid[r][3] = 0; grid[r][4] = 0; grid[r][19] = 0; grid[r][20] = 0; }
+    for (let c = 3; c <= 20; c++) { grid[2][c] = 0; grid[3][c] = 0; grid[7][c] = 0; grid[8][c] = 0; grid[12][c] = 0; grid[13][c] = 0; }
+    [[4, 5, 6, 10], [4, 5, 13, 17], [9, 11, 6, 11], [9, 11, 14, 18], [1, 1, 8, 16], [14, 14, 7, 17]].forEach(([r0, r1, c0, c1]) => {
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) grid[r][c] = 0;
-    }
-
-    const keySpots = [[3, 18], [5, 15], [10, 16], [13, 5]];
-    keySpots.forEach(([r, c], idx) => {
-      const p = gridToWorld(r, c);
-      keys.push({ roomId: idx + 1, collected: false, x: p.x, z: p.z });
     });
-
-    const doorSpots = [
-      { id: 2, r: 3, c: 11, rotY: Math.PI / 2 },
-      { id: 4, r: 8, c: 19, rotY: 0 },
-      { id: 6, r: 13, c: 6, rotY: Math.PI / 2 },
-    ];
-    doorSpots.forEach((ds) => {
-      const p = gridToWorld(ds.r, ds.c);
-      doors.push({ roomId: ds.id, locked: true, x: p.x, z: p.z, rotY: ds.rotY, pivot: null, statusMat: null });
+    [[3, 18], [5, 15], [10, 16], [13, 5]].forEach(([r, c], i) => { const p = gridToWorld(r, c); keys.push({ roomId: i + 1, collected: false, x: p.x, z: p.z }); });
+    [{ id: 2, r: 3, c: 11, rotY: Math.PI / 2 }, { id: 4, r: 8, c: 19, rotY: 0 }, { id: 6, r: 13, c: 6, rotY: Math.PI / 2 }].forEach((ds) => {
+      const p = gridToWorld(ds.r, ds.c); doors.push({ roomId: ds.id, locked: true, x: p.x, z: p.z, rotY: ds.rotY, pivot: null, statusMat: null });
     });
-
     exitPos = gridToWorld(14, 4);
     return;
   }
 
-  // BỐ CỤC MÀN 1: 6 PHÒNG TRƯỜNG HỌC
   for (const room of rooms) {
     const br = room.gr * ROOM_R, bc = room.gc * ROOM_C;
     for (let r = br + 1; r < br + ROOM_R - 1; r++) for (let c = bc + 1; c < bc + ROOM_C - 1; c++) grid[r][c] = 0;
@@ -430,18 +371,9 @@ function buildStylishRooms(scene) {
   const roomW = ROOM_C * CELL, roomD = ROOM_R * CELL;
 
   if (isHospital) {
-    // Nền & trần ô lưới trải dài toàn bộ khu bệnh viện
-    const totalW = COLS * CELL, totalD = ROWS * CELL;
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(totalW, totalD),
-      new THREE.MeshStandardMaterial({ map: makeTileTexture(0x2a3033, 0x161a1c, 0x60a5fa, true), roughness: 0.88 })
-    );
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(COLS * CELL, ROWS * CELL), new THREE.MeshStandardMaterial({ map: makeTileTexture(0x2a3033, 0x161a1c, 0x60a5fa, true), roughness: 0.88 }));
     floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.01, 0); scene.add(floor);
-
-    const ceil = new THREE.Mesh(
-      new THREE.PlaneGeometry(totalW, totalD),
-      new THREE.MeshStandardMaterial({ map: makeCeilingGridTexture(), roughness: 0.92, side: THREE.DoubleSide })
-    );
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(COLS * CELL, ROWS * CELL), new THREE.MeshStandardMaterial({ map: makeCeilingGridTexture(), roughness: 0.92, side: THREE.DoubleSide }));
     ceil.rotation.x = Math.PI / 2; ceil.position.set(0, WALL_H + 0.02, 0); scene.add(ceil);
   } else {
     for (const room of getRooms()) {
@@ -461,79 +393,49 @@ function buildStylishRooms(scene) {
   const hospRailMat = new THREE.MeshStandardMaterial({ color: 0x6495b8, roughness: 0.45 });
   const hospTrimMat = new THREE.MeshStandardMaterial({ color: 0x262b2d, roughness: 0.85 });
 
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      if (grid[r][c] !== 1) continue;
-      const pos = gridToWorld(r, c);
-      if (isHospital) {
-        const w = new THREE.Mesh(wallGeo, hospWallMat); w.position.set(pos.x, WALL_H / 2, pos.z); scene.add(w);
-        const base = new THREE.Mesh(new THREE.BoxGeometry(CELL * 1.03, 0.26, CELL * 1.03), hospTrimMat); base.position.set(pos.x, 0.13, pos.z); scene.add(base);
-        const rail = new THREE.Mesh(railGeo, hospRailMat); rail.position.set(pos.x, 1.25, pos.z); scene.add(rail);
-      } else {
-        const room = getRoomAtGrid(r, c);
-        const theme = ROOM_THEMES[room.theme] || ROOM_THEMES.lobby;
-        const w = new THREE.Mesh(wallGeo, new THREE.MeshStandardMaterial({ color: theme.wall, roughness: 0.82 })); w.position.set(pos.x, WALL_H / 2, pos.z); scene.add(w);
-        const midBand = new THREE.Mesh(new THREE.BoxGeometry(CELL * 1.015, 0.12, CELL * 1.015), new THREE.MeshStandardMaterial({ color: theme.accent, roughness: 0.5 })); midBand.position.set(pos.x, 1.15, pos.z); scene.add(midBand);
-      }
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    if (grid[r][c] !== 1) continue;
+    const pos = gridToWorld(r, c);
+    if (isHospital) {
+      const w = new THREE.Mesh(wallGeo, hospWallMat); w.position.set(pos.x, WALL_H / 2, pos.z); scene.add(w);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(CELL * 1.03, 0.26, CELL * 1.03), hospTrimMat); base.position.set(pos.x, 0.13, pos.z); scene.add(base);
+      const rail = new THREE.Mesh(railGeo, hospRailMat); rail.position.set(pos.x, 1.25, pos.z); scene.add(rail);
+    } else {
+      const room = getRoomAtGrid(r, c), theme = ROOM_THEMES[room.theme] || ROOM_THEMES.lobby;
+      const w = new THREE.Mesh(wallGeo, new THREE.MeshStandardMaterial({ color: theme.wall, roughness: 0.82 })); w.position.set(pos.x, WALL_H / 2, pos.z); scene.add(w);
+      const midBand = new THREE.Mesh(new THREE.BoxGeometry(CELL * 1.015, 0.12, CELL * 1.015), new THREE.MeshStandardMaterial({ color: theme.accent, roughness: 0.5 })); midBand.position.set(pos.x, 1.15, pos.z); scene.add(midBand);
     }
   }
 
   if (isHospital) {
-    // Đèn huỳnh quang rải dọc hành lang bệnh viện
-    [3, 8, 13].forEach((r) => {
-      [5, 11, 17].forEach((c) => {
-        const p = gridToWorld(r, c);
-        const l = new THREE.PointLight(0xdbeafe, 0.58, CELL * 5.2);
-        l.position.set(p.x, WALL_H - 0.35, p.z); scene.add(l);
-      });
-    });
+    [3, 8, 13].forEach((r) => [5, 11, 17].forEach((c) => {
+      const p = gridToWorld(r, c); const l = new THREE.PointLight(0xdbeafe, 0.58, CELL * 5.2); l.position.set(p.x, WALL_H - 0.35, p.z); scene.add(l);
+    }));
   }
 
   if (exitPos) {
     const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, WALL_H, 18, 1, true), new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
-    beacon.position.set(exitPos.x, WALL_H / 2, exitPos.z); scene.add(beacon);
-    animatedMeshes.push({ mesh: beacon, type: "spin" });
+    beacon.position.set(exitPos.x, WALL_H / 2, exitPos.z); scene.add(beacon); animatedMeshes.push({ mesh: beacon, type: "spin" });
   }
 }
 
 function populateFurniture6Rooms(scene) {
   if (currentStage === 2) {
-    // Bố trí đúng chất ảnh hành lang bệnh viện bỏ hoang
-    const rowHall = [3, 8, 13];
-    rowHall.forEach((r, idx) => {
-      const pL = gridToWorld(r, 3);
-      const pR = gridToWorld(r, 20);
+    [3, 8, 13].forEach((r, idx) => {
+      const pL = gridToWorld(r, 3), pR = gridToWorld(r, 20);
       addProp(scene, "ghecho.glb", "ghecho", pL.x, pL.z, { w: 2.5, d: 0.85, rotY: Math.PI / 2, standable: true, standY: 0.72 });
       addProp(scene, "ghecho.glb", "ghecho", pR.x, pR.z, { w: 2.5, d: 0.85, rotY: -Math.PI / 2, standable: true, standY: 0.72 });
-      if (idx === 0) {
-        const m = gridToWorld(r, 7);
-        addProp(scene, "xemonitor.glb", "xemonitor", m.x, m.z, { w: 1.1, d: 0.85 });
-        addProp(scene, "dochuachay.glb", "dochuachay", m.x - 1.1, m.z, { w: 0.7, d: 0.7, blockWalk: false });
-      }
-      if (idx === 1) {
-        const c = gridToWorld(r, 14);
-        addProp(scene, "cangphu.glb", "cangphu", c.x, c.z, { w: 2.25, d: 1.0, rotY: 0.35, standable: true, standY: 1.04 });
-        addProp(scene, "xelan.glb", "xelan", c.x - 2.3, c.z + 0.9, { w: 0.9, d: 0.9 });
-      }
+      if (idx === 0) { const m = gridToWorld(r, 7); addProp(scene, "xemonitor.glb", "xemonitor", m.x, m.z, { w: 1.1, d: 0.85 }); addProp(scene, "dochuachay.glb", "dochuachay", m.x - 1.1, m.z, { w: 0.7, d: 0.7, blockWalk: false }); }
+      if (idx === 1) { const c = gridToWorld(r, 14); addProp(scene, "cangphu.glb", "cangphu", c.x, c.z, { w: 2.25, d: 1.0, rotY: 0.35, standable: true, standY: 1.04 }); addProp(scene, "xelan.glb", "xelan", c.x - 2.3, c.z + 0.9, { w: 0.9, d: 0.9 }); }
     });
-
-    // Buồng bệnh & khu cáng phủ bạt xanh
-    const wardSpots = [
-      [5, 7, "giuongbenh"], [5, 10, "giuongbenh"], [5, 14, "cangphu"], [5, 16, "xemonitor"],
-      [10, 7, "xelan"], [10, 9, "giatruyendich"], [10, 15, "tuthuoc"], [10, 17, "binho"],
-      [14, 9, "remngan"], [14, 12, "giuongbenh"], [14, 15, "xecapcuu"],
-    ];
-    wardSpots.forEach(([r, c, type]) => {
+    [[5, 7, "giuongbenh"], [5, 10, "giuongbenh"], [5, 14, "cangphu"], [5, 16, "xemonitor"], [10, 7, "xelan"], [10, 9, "giatruyendich"], [10, 15, "tuthuoc"], [10, 17, "binho"], [14, 9, "remngan"], [14, 12, "giuongbenh"], [14, 15, "xecapcuu"]].forEach(([r, c, type]) => {
       const p = gridToWorld(r, c);
-      const stand = type === "giuongbenh" || type === "cangphu" || type === "xecapcuu" || type === "binho";
-      addProp(scene, `${type}.glb`, type, p.x, p.z, { w: 2.1, d: 1.05, standable: stand, standY: 1.05, blockWalk: type !== "remngan" });
+      addProp(scene, `${type}.glb`, type, p.x, p.z, { w: 2.1, d: 1.05, standable: ["giuongbenh", "cangphu", "xecapcuu", "binho"].includes(type), standY: 1.05, blockWalk: type !== "remngan" });
     });
-
     addProp(scene, "bangchu.glb", "bangchu", exitPos.x, exitPos.z - 1.3, { w: 2.4, d: 0.3, blockWalk: false });
     return;
   }
 
-  // Màn 1: Trường học
   for (const room of getRooms()) {
     const br = room.gr * ROOM_R, bc = room.gc * ROOM_C;
     const pA = gridToWorld(br + 2, bc + 2), pB = gridToWorld(br + 5, bc + 2), pC = gridToWorld(br + 5, bc + 5), pD = gridToWorld(br + 2, bc + 6);
@@ -570,12 +472,24 @@ function populateFurniture6Rooms(scene) {
 
 function buildSealedDoorFrame(d, theme) {
   const frame = new THREE.Group(); frame.position.set(d.x, 0, d.z); frame.rotation.y = d.rotY;
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x3b281c, roughness: 0.78 });
+  const isHospital = currentStage === 2;
+  const frameMat = new THREE.MeshStandardMaterial({ map: isHospital ? TEX_DARK_WOOD : undefined, color: isHospital ? 0x6b4b32 : 0x1e293b, roughness: 0.78 });
+  const doorMat = new THREE.MeshStandardMaterial({ map: TEX_WOOD, color: isHospital ? 0x8b623f : 0x475569, roughness: 0.72 });
+  const handleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.88, roughness: 0.22 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: isHospital ? 0x94a3b8 : 0x38bdf8, transparent: true, opacity: 0.48, roughness: 0.15 });
   const statusMat = new THREE.MeshBasicMaterial({ color: d.locked ? 0xef4444 : 0x22c55e });
   const openW = 2.52, openH = 3.36;
-  const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.14, 0.82), statusMat); beacon.position.set(0, openH + 0.2, 0); frame.add(beacon);
+
+  [-1, 1].forEach((s) => { const j = new THREE.Mesh(new THREE.BoxGeometry(0.22, openH + 0.18, 0.76), frameMat); j.position.set(s * (openW / 2 + 0.06), (openH + 0.18) / 2, 0); frame.add(j); });
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(openW + 0.44, 0.24, 0.8), frameMat); lintel.position.set(0, openH + 0.08, 0); frame.add(lintel);
+  const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.14, 0.84), statusMat); beacon.position.set(0, openH + 0.24, 0); frame.add(beacon);
+
   const pivot = new THREE.Group(); pivot.position.set(-openW / 2, 0, 0); frame.add(pivot);
-  const leaf = new THREE.Mesh(new THREE.BoxGeometry(openW, openH, 0.24), frameMat); leaf.position.set(openW / 2, openH / 2, 0); pivot.add(leaf);
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(openW, openH, 0.24), doorMat); leaf.position.set(openW / 2, openH / 2, 0); pivot.add(leaf);
+  const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.66, 1.24, 0.28), frameMat); winFrame.position.set(openW / 2 + 0.35, 2.05, 0); pivot.add(winFrame);
+  const winGlass = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.08, 0.3), glassMat); winGlass.position.set(openW / 2 + 0.35, 2.05, 0); pivot.add(winGlass);
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.07), handleMat); handle.position.set(openW - 0.36, 1.54, 0.2); pivot.add(handle);
+
   void theme;
   d.pivot = pivot; d.statusMat = statusMat; applyDoorVisualState(d);
   return frame;
@@ -593,11 +507,8 @@ function applyDoorVisualState(d) {
 let scene, camera, renderer, monsterMesh, milkWaveMesh;
 let gameRunning = false, pointerLocked = false, lastTime = performance.now(), animClock = 0, dismissRotateHint = false, previewResizeFn = null;
 
-const minimapCanvas = document.getElementById("minimap-canvas");
-const minimapCtx = minimapCanvas ? minimapCanvas.getContext("2d") : null;
-const hpBarFill = document.getElementById("hp-bar-fill");
-const hpEl = document.getElementById("hp-val");
-const keysEl = document.getElementById("keys-val");
+const minimapCanvas = document.getElementById("minimap-canvas"), minimapCtx = minimapCanvas ? minimapCanvas.getContext("2d") : null;
+const hpBarFill = document.getElementById("hp-bar-fill"), hpEl = document.getElementById("hp-val"), keysEl = document.getElementById("keys-val");
 
 const texLoader = new THREE.TextureLoader();
 const hienTex = texLoader.load("hien.png");
@@ -684,10 +595,10 @@ function setStage(stageNum) {
   const btnPlay = document.getElementById("btn-play"), desc = document.getElementById("stage-desc");
   if (currentStage === 2) {
     if (btnPlay) btnPlay.textContent = "Bắt Đầu Màn 2 • Bệnh Viện";
-    if (desc) desc.textContent = "Hành lang bệnh viện bỏ hoang: né sóng sữa bằng cách nhảy lên cáng phủ bạt, giường bệnh, ghế chờ và tìm Cổng Cứu Hộ.";
+    if (desc) desc.textContent = "Hành lang bệnh viện bỏ hoang: tự nạp ./models/hospital/*.glb (hoặc fallback 3D).";
   } else {
     if (btnPlay) btnPlay.textContent = "Bắt Đầu Màn 1 • Trường Học";
-    if (desc) desc.textContent = "Tìm chìa khóa mở cửa, né làn sóng sữa bằng cách nhảy lên bàn/tủ/bậc và đi tới Lối Thoát.";
+    if (desc) desc.textContent = "Mê cung 6 phòng: tự nạp ./models/school/*.glb (hoặc fallback 3D).";
   }
 }
 document.querySelectorAll(".stage-btn").forEach((btn) => btn.addEventListener("click", () => setStage(Number(btn.dataset.stage))));
@@ -827,7 +738,7 @@ function update(dt) {
   camera.position.set(player.x, player.y, player.z); camera.rotation.order = "YXZ"; camera.rotation.y = player.yaw; camera.rotation.x = player.pitch;
 
   for (const k of keys) { if (!k.collected) { k.holder.rotation.y += dt * 2.5; if (Math.hypot(player.x - k.x, player.z - k.z) < 2.2) { k.collected = true; k.holder.visible = false; player.keysCount++; showToast(`Đã nhặt chìa khóa #${k.roomId}!`); } } }
-  for (const d of doors) if (d.locked && player.keysCount > 0 && Math.hypot(player.x - d.x, player.z - d.z) < 2.9) if (input["KeyF"] || touchState.openPulse > 0 || Math.hypot(player.x - d.x, player.z - d.z) < 1.95) { d.locked = false; player.keysCount--; applyDoorVisualState(d); showToast("Đã mở cửa bệnh viện!"); }
+  for (const d of doors) if (d.locked && player.keysCount > 0 && Math.hypot(player.x - d.x, player.z - d.z) < 2.9) if (input["KeyF"] || touchState.openPulse > 0 || Math.hypot(player.x - d.x, player.z - d.z) < 1.95) { d.locked = false; player.keysCount--; applyDoorVisualState(d); showToast("Đã mở cửa!"); }
   if (exitPos && Math.hypot(player.x - exitPos.x, player.z - exitPos.z) < 2.6) { endGame(true, currentStage === 1 ? "Qua Màn 1! Vào Màn 2 • Hành Lang Bệnh Viện Bỏ Hoang?" : "Bạn đã thoát khỏi Bệnh Viện Bỏ Hoang!"); return; }
 
   if (monster.milkActiveTimer <= 0) { monster.skillTimer -= dt; if (monster.skillTimer <= 0) { triggerMilkSkill(); monster.skillTimer = MILK_COOLDOWN; } }
