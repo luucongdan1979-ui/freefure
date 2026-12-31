@@ -3,93 +3,148 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SigMa Hưng - Màn 1 & Màn 2 Bệnh Viện Bỏ Hoang</title>
+  <title>SIGMA HƯNG 3D - Escape Game</title>
   <link rel="stylesheet" href="style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/three@0.148.0/build/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
   <div id="game-container"></div>
 
-  <div id="menu-screen" class="menu-screen">
-    <div class="menu-card">
-      <h1>SIGMA HƯNG</h1>
-      <p class="subtitle">Chọn Màn Chơi • Màn 1 Mê Cung 6 Phòng & Màn 2 Bệnh Viện Bỏ Hoang</p>
+  <!-- TÂM NGẮM PC -->
+  <div id="crosshair" class="hidden"></div>
 
-      <div class="stage-picker">
-        <button type="button" class="stage-btn active" data-stage="1">Màn 1: Trường Học</button>
-        <button type="button" class="stage-btn" data-stage="2">Màn 2: Bệnh Viện Bỏ Hoang</button>
-      </div>
+  <!-- THÔNG BÁO PHUN SỮA -->
+  <div id="milk-alert" class="hidden">PHUN SỮA!</div>
 
-      <div class="menu-tabs">
-        <button type="button" class="tab-btn active" data-tab="play">Chơi</button>
-        <button type="button" class="tab-btn" data-tab="monster">Quái 3D</button>
-      </div>
+  <!-- TOAST THÔNG BÁO -->
+  <div id="toast" class="toast hidden"></div>
 
-      <div id="tab-play" class="tab-content active">
-        <p id="stage-desc">Tìm chìa khóa mở cửa, né làn sóng sữa bằng cách nhảy lên bàn/tủ/bậc và đi tới Lối Thoát.</p>
-        <button type="button" id="btn-play" class="btn-primary">Bắt Đầu Màn 1</button>
-      </div>
+  <!-- BỎ QUA PREVIEW -->
+  <div id="preview-overlay" class="hidden">
+    <div id="preview-label">ĐANG XEM TRƯỚC MÀN CHƠI...</div>
+    <button id="btn-skip-preview" class="f-btn f-btn-sm">BỎ QUA ➔</button>
+  </div>
 
-      <div id="tab-monster" class="tab-content">
-        <div id="monster-3d-preview" class="monster-preview"></div>
+  <!-- CẢNH BÁO XOAY MÀN HÌNH MOBILE -->
+  <div id="rotate-hint" class="hidden">
+    <div class="rotate-card f-panel">
+      <h3>XOAY NGANG ĐIỆN THOẠI</h3>
+      <p>Để trải nghiệm điều khiển và góc nhìn tốt nhất.</p>
+      <div class="rotate-actions">
+        <button id="btn-try-landscape" class="f-btn">XOAY NGANG</button>
+        <button id="btn-dismiss-rotate" class="f-btn f-btn-dark">BỎ QUA</button>
       </div>
     </div>
   </div>
 
+  <!-- MENU CHÍNH (2 NÚT PLAY & MONSTER 3D) -->
+  <div id="menu-screen" class="overlay">
+    <div class="f-panel menu-main-box">
+      <div class="f-ribbon-header">SIGMA HƯNG 3D</div>
+      <div class="menu-corners">
+        <span class="mc tl"></span><span class="mc tr"></span>
+        <span class="mc bl"></span><span class="mc br"></span>
+      </div>
+
+      <!-- TRANG 1: 2 NÚT CHÍNH -->
+      <div id="menu-home" class="menu-view active">
+        <p class="menu-subtitle">Thoát khỏi trường học & bệnh viện bỏ hoang</p>
+        <div class="menu-btn-stack">
+          <button id="btn-open-play" class="f-btn f-btn-lg">▶ PLAY</button>
+          <button id="btn-open-monster" class="f-btn f-btn-lg f-btn-alt">MONSTER 3D</button>
+        </div>
+      </div>
+
+      <!-- TRANG 2: CHỌN MÀN (MÀN 2 KHÓA ĐẾN KHI XONG MÀN 1) -->
+      <div id="menu-stages" class="menu-view">
+        <div class="stage-grid">
+          <button class="stage-card active" data-stage="1">
+            <span class="stage-num">MÀN 1</span>
+            <span class="stage-name">Trường Học</span>
+            <span class="stage-badge unlocked">ĐÃ MỞ</span>
+          </button>
+
+          <button class="stage-card locked" data-stage="2" id="stage-2-card">
+            <span class="stage-num">MÀN 2</span>
+            <span class="stage-name">Bệnh Viện Bỏ Hoang</span>
+            <span class="stage-badge" id="stage-2-badge">🔒 ĐÃ KHÓA</span>
+          </button>
+        </div>
+
+        <p id="stage-desc" class="stage-desc">
+          6 phòng học tối tăm. Thu thập chìa khóa mở cửa, nhảy lên bàn/tủ né sóng sữa và tới Lối Thoát!
+        </p>
+
+        <div class="menu-row-btns">
+          <button id="btn-back-home-1" class="f-btn f-btn-dark">⬅ QUAY LẠI</button>
+          <button id="btn-start-game" class="f-btn">VÀO CHƠI ▶</button>
+        </div>
+      </div>
+
+      <!-- TRANG 3: MONSTER 3D PREVIEW -->
+      <div id="menu-monster" class="menu-view">
+        <div id="monster-3d-preview"></div>
+        <div class="monster-info">
+          <strong>SIGMA HƯNG (3D SILHOUETTE)</strong>
+          <span>Mô hình 3D tạo khối dày trực tiếp từ hình ảnh <code>hien.png</code>. Kỹ năng: Phun sữa toàn sàn mỗi 10s!</span>
+        </div>
+        <div class="menu-row-btns">
+          <button id="btn-back-home-2" class="f-btn f-btn-dark">⬅ QUAY LẠI</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUD TRONG GAME -->
   <div id="hud" class="hidden">
-    <div id="minimap-wrap" class="minimap-wrap">
-      <canvas id="minimap-canvas" width="180" height="120"></canvas>
-    </div>
-
-    <div class="hp-bar-wrap" aria-label="Thanh máu">
-      <div class="hp-bar-label">HP <span id="hp-val">100</span></div>
-      <div class="hp-bar-track">
-        <div id="hp-bar-fill" class="hp-bar-fill"></div>
+    <!-- THANH MÁU LỤC GIÁC PHONG CÁCH FANTASY -->
+    <div class="hp-bar-wrap">
+      <div class="hp-hex-badge">
+        <span class="hp-heart">❤</span>
+        <span id="hp-val">100</span>
+      </div>
+      <div class="hp-track">
+        <div id="hp-bar-fill" class="hp-fill"></div>
       </div>
     </div>
 
-    <!-- Ô chìa khóa viền vuông kiểu Minecraft Inventory -->
-    <div id="mc-inventory" class="mc-inventory" aria-label="Ô chìa khóa">
-      <div class="mc-slot" id="mc-key-slot" title="Chìa khóa">
-        <svg class="mc-key-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="8" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2.4"/>
-          <circle cx="8" cy="12" r="1.4" fill="currentColor"/>
-          <path d="M12.5 12H21M18 12v3M20.5 12v2.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+    <!-- MINIMAP GÓC TRÊN PHẢI -->
+    <div id="minimap-wrap" class="f-mini-frame">
+      <canvas id="minimap-canvas" width="144" height="96"></canvas>
+    </div>
+
+    <!-- SLOT CHÌA KHÓA PHONG CÁCH MC + FANTASY -->
+    <div id="mc-inventory">
+      <div id="mc-key-slot" class="f-square-slot">
+        <svg viewBox="0 0 24 24" class="key-svg" aria-hidden="true">
+          <path fill="currentColor" d="M7 14a4 4 0 1 1 3.74-2.6L21 11.4V14h-2v2h-2v-2h-6.26A4 4 0 0 1 7 14Zm0-5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"/>
         </svg>
-        <span id="keys-val" class="mc-count">0</span>
+        <span id="keys-val" class="slot-count">0</span>
       </div>
     </div>
 
-    <div id="crosshair" class="crosshair hidden">+</div>
-    <div id="milk-alert" class="milk-alert hidden">PHUN SỮA!</div>
-    <div id="toast" class="toast hidden"></div>
-
-    <div id="joy-zone" class="joy-zone mobile-only">
-      <div id="joy-knob" class="joy-knob"></div>
+    <!-- NÚT ĐIỀU KHIỂN MOBILE -->
+    <div id="joy-zone">
+      <div id="joy-knob"></div>
     </div>
-
-    <div class="mobile-actions mobile-only">
-      <button type="button" id="btn-jump" class="act-jump">NHẢY</button>
-      <button type="button" id="btn-sprint" class="act-sprint">CHẠY</button>
-      <button type="button" id="btn-open" class="act-open">MỞ</button>
+    <div class="mobile-actions">
+      <button id="btn-sprint" class="f-square-btn" title="Chạy">⚡</button>
+      <button id="btn-open" class="f-square-btn" title="Mở khóa">🔑</button>
+      <button id="btn-jump" class="f-square-btn f-square-lg" title="Nhảy">⬆</button>
     </div>
   </div>
 
-  <div id="rotate-hint" class="rotate-hint hidden">
-    <span>Xoay ngang điện thoại để chơi rõ hơn</span>
-    <div class="rotate-actions">
-      <button type="button" id="btn-try-landscape">Xoay ngang</button>
-      <button type="button" id="btn-dismiss-rotate">Bỏ qua</button>
-    </div>
-  </div>
-
-  <div id="end-screen" class="menu-screen hidden">
-    <div class="menu-card">
-      <h2 id="end-title">Kết thúc</h2>
-      <p id="end-desc"></p>
-      <div class="end-actions">
-        <button type="button" id="btn-next-stage" class="btn-primary hidden">Sang Màn 2: Bệnh Viện</button>
-        <button type="button" id="btn-back-menu" class="btn-primary">Về Menu</button>
+  <!-- MÀN HÌNH WINNER / LOSER -->
+  <div id="end-screen" class="overlay hidden">
+    <div class="f-panel end-panel">
+      <div id="end-ribbon" class="f-end-ribbon winner">
+        <span id="end-title">WINNER</span>
+      </div>
+      <p id="end-desc" class="end-desc">Bạn đã thoát thành công!</p>
+      <div class="menu-row-btns">
+        <button id="btn-next-stage" class="f-btn hidden">MÀN 2 ▶</button>
+        <button id="btn-replay" class="f-btn">CHƠI LẠI</button>
+        <button id="btn-back-menu" class="f-btn f-btn-dark">MENU</button>
       </div>
     </div>
   </div>
