@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SigMa Hưng - Màn 1 & Màn 2</title>
+  <title>SigMa Hưng - Màn 1 & Màn 2 Bệnh Viện Bỏ Hoang</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/three@0.148.0/build/three.min.js"></script>
 </head>
@@ -13,11 +13,11 @@
   <div id="menu-screen" class="menu-screen">
     <div class="menu-card">
       <h1>SIGMA HƯNG</h1>
-      <p class="subtitle">Màn 1 • Trường Học &amp; Màn 2 • Bệnh Viện Bỏ Hoang</p>
+      <p class="subtitle">Chọn Màn Chơi • Màn 1 Mê Cung 6 Phòng & Màn 2 Bệnh Viện Bỏ Hoang</p>
 
-      <div class="menu-tabs stage-select">
-        <button type="button" class="tab-btn stage-btn active" data-stage="1">Màn 1 • Trường Học</button>
-        <button type="button" class="tab-btn stage-btn" data-stage="2">Màn 2 • Bệnh Viện</button>
+      <div class="stage-picker">
+        <button type="button" class="stage-btn active" data-stage="1">Màn 1: Trường Học</button>
+        <button type="button" class="stage-btn" data-stage="2">Màn 2: Bệnh Viện Bỏ Hoang</button>
       </div>
 
       <div class="menu-tabs">
@@ -27,7 +27,7 @@
 
       <div id="tab-play" class="tab-content active">
         <p id="stage-desc">Tìm chìa khóa mở cửa, né làn sóng sữa bằng cách nhảy lên bàn/tủ/bậc và đi tới Lối Thoát.</p>
-        <button type="button" id="btn-play" class="btn-primary">Bắt Đầu Màn 1 • Trường Học</button>
+        <button type="button" id="btn-play" class="btn-primary">Bắt Đầu Màn 1</button>
       </div>
 
       <div id="tab-monster" class="tab-content">
@@ -48,8 +48,9 @@
       </div>
     </div>
 
+    <!-- Ô chìa khóa viền vuông kiểu Minecraft Inventory -->
     <div id="mc-inventory" class="mc-inventory" aria-label="Ô chìa khóa">
-      <div class="mc-slot" id="mc-key-slot">
+      <div class="mc-slot" id="mc-key-slot" title="Chìa khóa">
         <svg class="mc-key-icon" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="8" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2.4"/>
           <circle cx="8" cy="12" r="1.4" fill="currentColor"/>
@@ -86,8 +87,10 @@
     <div class="menu-card">
       <h2 id="end-title">Kết thúc</h2>
       <p id="end-desc"></p>
-      <button type="button" id="btn-next-stage" class="btn-primary hidden" style="margin-bottom:8px">Sang Màn 2 • Bệnh Viện</button>
-      <button type="button" id="btn-back-menu" class="btn-primary">Về Menu</button>
+      <div class="end-actions">
+        <button type="button" id="btn-next-stage" class="btn-primary hidden">Sang Màn 2: Bệnh Viện</button>
+        <button type="button" id="btn-back-menu" class="btn-primary">Về Menu</button>
+      </div>
     </div>
   </div>
 
