@@ -3,78 +3,82 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SigMa Hưng — Mê Cung 6 Phòng</title>
-  <link rel="icon" type="image/png" href="hien.png" />
-  <link rel="apple-touch-icon" href="hien.png" />
+  <title>SigMa Hưng - Màn 1</title>
   <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/three@0.148.0/build/three.min.js"></script>
 </head>
 <body>
   <div id="game-container"></div>
 
-  <div id="hud" class="hidden">
-    <div id="crosshair" class="crosshair hidden">+</div>
-    <div class="hud-top">
-      <div>Phòng <span id="room-index">1</span>: <strong id="room-name">Sảnh Chính</strong></div>
-      <div>HP: <strong id="hp-val">100</strong></div>
-      <div>Chìa: <strong id="keys-val">0</strong>/<span id="keys-total">0</span></div>
-      <div id="milk-status">🌊 Sữa: Chờ 10.0s</div>
-    </div>
-  </div>
-
-  <div id="milk-alert" class="milk-alert hidden">
-    <img src="highup.png" alt="Phun Sữa" onerror="this.style.display='none'" />
-    <div>PHUN SỮA!</div>
-  </div>
-
-  <div id="toast" class="toast hidden"></div>
-
-  <div id="rotate-hint" class="rotate-hint hidden">
-    <p>Xoay ngang điện thoại để chơi thoải mái hơn.</p>
-    <button id="btn-try-landscape" type="button">Khóa ngang</button>
-    <button id="btn-dismiss-rotate" type="button">Bỏ qua</button>
-  </div>
-
-  <div id="menu-screen" class="screen">
+  <!-- Menu chính (chỉ Màn 1, không có chọn Màn 2) -->
+  <div id="menu-screen" class="menu-screen">
     <div class="menu-card">
-      <h1>SigMa Hưng — Mê Cung 6 Phòng</h1>
-      <div class="tabs">
-        <button class="tab-btn active" data-tab="play">Chơi</button>
-        <button class="tab-btn" data-tab="monster">Thông tin quái vật</button>
+      <h1>SIGMA HƯNG</h1>
+      <p class="subtitle">Màn 1 • Mê Cung 6 Phòng</p>
+
+      <div class="menu-tabs">
+        <button type="button" class="tab-btn active" data-tab="play">Chơi</button>
+        <button type="button" class="tab-btn" data-tab="monster">Quái 3D</button>
       </div>
+
       <div id="tab-play" class="tab-content active">
-        <button id="btn-play" type="button">Màn 1</button>
+        <p>Tìm chìa khóa mở cửa, né làn sóng sữa bằng cách nhảy lên bàn/tủ/bậc và đi tới Lối Thoát.</p>
+        <button type="button" id="btn-play" class="btn-primary">Bắt Đầu Màn 1</button>
       </div>
+
       <div id="tab-monster" class="tab-content">
-        <div id="monster-3d-preview"></div>
-        <div class="skill-card">
-          <img class="skill-avatar" src="highup.png" alt="Kỹ năng Phun Sữa" onerror="this.style.display='none'" />
-          <div>
-            <strong>Phun Sữa</strong>
-            <p>Cảnh báo 1s, sóng sữa 5s (-5 HP/s nếu không đứng trên bàn/tủ/bậc). Chờ 10s giữa các lần.</p>
-          </div>
-        </div>
+        <div id="monster-3d-preview" class="monster-preview"></div>
       </div>
     </div>
   </div>
 
-  <div id="end-screen" class="screen hidden">
+  <!-- HUD trong game: KHÔNG có thanh chữ cũ, KHÔNG có inventory -->
+  <div id="hud" class="hidden">
+    <div id="minimap-wrap" class="minimap-wrap">
+      <canvas id="minimap-canvas" width="180" height="120"></canvas>
+    </div>
+
+    <div class="hp-bar-wrap" aria-label="Thanh máu">
+      <div class="hp-bar-label">HP <span id="hp-val">100</span></div>
+      <div class="hp-bar-track">
+        <div id="hp-bar-fill" class="hp-bar-fill"></div>
+      </div>
+    </div>
+
+    <div id="crosshair" class="crosshair hidden">+</div>
+    <div id="milk-alert" class="milk-alert hidden">PHUN SỮA!</div>
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Joystick trái + Nút tam giác phải -->
+    <div id="joy-zone" class="joy-zone">
+      <div id="joy-knob" class="joy-knob"></div>
+    </div>
+
+    <div class="mobile-actions">
+      <button type="button" id="btn-jump" class="act-jump">NHẢY</button>
+      <button type="button" id="btn-sprint" class="act-sprint">CHẠY</button>
+      <button type="button" id="btn-open" class="act-open">MỞ</button>
+    </div>
+  </div>
+
+  <!-- Gợi ý xoay ngang điện thoại -->
+  <div id="rotate-hint" class="rotate-hint hidden">
+    <span>Xoay ngang điện thoại để chơi rõ hơn</span>
+    <div class="rotate-actions">
+      <button type="button" id="btn-try-landscape">Xoay ngang</button>
+      <button type="button" id="btn-dismiss-rotate">Bỏ qua</button>
+    </div>
+  </div>
+
+  <!-- Màn hình kết thúc -->
+  <div id="end-screen" class="menu-screen hidden">
     <div class="menu-card">
       <h2 id="end-title">Kết thúc</h2>
       <p id="end-desc"></p>
-      <button id="btn-back-menu" type="button">Về menu</button>
+      <button type="button" id="btn-back-menu" class="btn-primary">Về Menu</button>
     </div>
   </div>
 
-  <div id="joy-zone" class="joy-zone">
-    <div id="joy-knob" class="joy-knob"></div>
-  </div>
-  <div class="mobile-actions">
-    <button id="btn-sprint" type="button">Chạy</button>
-    <button id="btn-open" type="button">Mở</button>
-    <button id="btn-jump" type="button">Nhảy</button>
-  </div>
-
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
