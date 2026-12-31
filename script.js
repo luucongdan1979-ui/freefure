@@ -1,9 +1,12 @@
 // =====================================================================
-// SIGMA HƯNG 3D - MÀN 1 (TRƯỜNG HỌC) & MÀN 2 (DÃY LAN CAN BỆNH VIỆN)
-// + MENU 2 NÚT (PLAY / MONSTER 3D)
-// + MÀN 2 KHÓA ĐẾN KHI HOÀN THÀNH MÀN 1 (localStorage)
-// + PREVIEW PHÒNG + PREVIEW QUÁI TRƯỚC KHI CHƠI
-// + MÔ HÌNH 3D QUÁI DÀY THEO ĐÚNG VIỀN ẢNH hien.png (SILHOUETTE EXTRUDE)
+// SIGMA HƯNG 3D - PHIÊN BẢN MỞ RỘNG ĐẦY ĐỦ
+// + FIX TRIỆT ĐỂ LỖI ĐẢO NGƯỢC CĂN NHÀ / GÓC NHÌN / MINIMAP
+// + MÀN 1: TRƯỜNG HỌC (6 PHÒNG CHI TIẾT)
+// + MÀN 2: BỆNH VIỆN BỎ HOANG ĐỘC LẬP (DÃY LAN CAN NỐI 6 PHÒNG)
+//   - Có phòng mở sẵn, phòng khóa để vào lấy chìa khóa mở cửa
+//   - Phòng Cách Ly Cuối (Phòng 6) BẮT BUỘC KHÓA để trốn thoát
+//   - Tự dựng 10+ model 3D đồ bỏ hoang riêng biệt, không dùng bố cục Màn 1
+// + QUÁI 3D SILHOUETTE DÀY THEO ĐÚNG VIỀN ẢNH hien.png
 // =====================================================================
 
 const CELL = 4.8;
@@ -12,6 +15,9 @@ const PLAYER_EYE_H = 1.65;
 const MILK_COOLDOWN = 10.0;
 const STORAGE_KEY_UNLOCK_S2 = "sigma_hung_stage2_unlocked";
 
+// =====================================================================
+// CHỦ ĐỀ MÀU SẮC MÀN 1
+// =====================================================================
 const ROOM_THEMES = {
   lobby:     { floor: 0x3b4656, wall: 0x5c6b80, trim: 0x1e293b, light: 0xfff3dc, accent: 0x38bdf8, ceiling: 0x1b2330 },
   classroom: { floor: 0x41524b, wall: 0x627a70, trim: 0x1f3a2e, light: 0xf8fafc, accent: 0x4ade80, ceiling: 0x1d2924 },
@@ -19,14 +25,6 @@ const ROOM_THEMES = {
   library:   { floor: 0x4d3b2d, wall: 0x6e5440, trim: 0x2c1e14, light: 0xfde68a, accent: 0xf59e0b, ceiling: 0x241912 },
   storage:   { floor: 0x44464d, wall: 0x5e626b, trim: 0xd97706, light: 0xfef3c7, accent: 0xfacc15, ceiling: 0x232529 },
   exit:      { floor: 0x253d34, wall: 0x3b6152, trim: 0x16a34a, light: 0xdcfce7, accent: 0x22c55e, ceiling: 0x12241d },
-
-  // Màn 2: Dãy lan can bệnh viện bỏ hoang rêu bám
-  hosp_corridor: { floor: 0x2c332f, wall: 0x6b6f63, trim: 0x2a3b2c, light: 0xcbd5c0, accent: 0x4d7c0f, ceiling: 0x1b201d },
-  hosp_triage:   { floor: 0x2a322e, wall: 0x636b5e, trim: 0x263829, light: 0xd1fae5, accent: 0x3f6212, ceiling: 0x181d1a },
-  hosp_ward:     { floor: 0x27302c, wall: 0x5b6457, trim: 0x1e3326, light: 0xbef264, accent: 0x365314, ceiling: 0x151b18 },
-  hosp_surgery:  { floor: 0x252d2a, wall: 0x525d54, trim: 0x1a2e25, light: 0x99f6e4, accent: 0x0f766e, ceiling: 0x121816 },
-  hosp_pharmacy: { floor: 0x2e312b, wall: 0x676959, trim: 0x313a26, light: 0xfef08a, accent: 0x65a30d, ceiling: 0x1b1e19 },
-  hosp_final:    { floor: 0x232926, wall: 0x495249, trim: 0x14532d, light: 0x86efac, accent: 0x22c55e, ceiling: 0x0f1713 },
 };
 
 const STAGE_1_ROOMS = [
@@ -38,14 +36,23 @@ const STAGE_1_ROOMS = [
   { id: 6, name: "Lối Thoát",    theme: "exit",      gr: 1, gc: 0, locked: true,  hasKey: false, isExit: true  },
 ];
 
-// Màn 2: 6 phòng nối nhau bằng dãy lan can dọc hành lang; phòng cuối bắt buộc khóa
-const STAGE_2_ROOMS = [
-  { id: 1, name: "Hành Lang Cấp Cứu", theme: "hosp_corridor", gr: 0, gc: 0, locked: false, hasKey: true,  isExit: false },
-  { id: 2, name: "Khu Chờ Rêu Mốc",   theme: "hosp_triage",   gr: 0, gc: 1, locked: false, hasKey: true,  isExit: false },
-  { id: 3, name: "Buồng Bệnh 302",    theme: "hosp_ward",     gr: 0, gc: 2, locked: true,  hasKey: true,  isExit: false },
-  { id: 4, name: "Phòng Mổ Bỏ Hoang", theme: "hosp_surgery",  gr: 1, gc: 2, locked: false, hasKey: true,  isExit: false },
-  { id: 5, name: "Kho Dược & Oxy",    theme: "hosp_pharmacy", gr: 1, gc: 1, locked: true,  hasKey: false, isExit: false },
-  { id: 6, name: "Phòng Cách Ly Cuối",theme: "hosp_final",    gr: 1, gc: 0, locked: true,  hasKey: false, isExit: true  },
+// =====================================================================
+// CẤU TRÚC ĐỘC LẬP MÀN 2: DÃY LAN CAN BỆNH VIỆN BỎ HOANG
+// Hành lang dài chạy dọc trục Z từ -48 đến +48, rộng 6.4
+// 6 phòng nối ra 2 bên hành lang qua dãy lan can. Phòng cuối bắt buộc khóa!
+// =====================================================================
+const HOSP_CORRIDOR_W = 6.4;
+const HOSP_CORRIDOR_LEN = 96;
+const HOSP_ROOM_W = 9.4;
+const HOSP_ROOM_D = 8.6;
+
+const HOSPITAL_ROOMS = [
+  { id: 1, name: "Sảnh Cấp Cứu",       side: -1, zCenter: -34, locked: false, hasKey: true,  isExit: false, keyPos: { x: -8.6, z: -35.8 } },
+  { id: 2, name: "Phòng Chờ Rêu Mốc",  side:  1, zCenter: -20, locked: true,  hasKey: true,  isExit: false, keyPos: { x:  8.8, z: -21.2 } },
+  { id: 3, name: "Buồng Bệnh 302",     side: -1, zCenter:  -6, locked: false, hasKey: true,  isExit: false, keyPos: { x: -8.2, z:  -7.5 } },
+  { id: 4, name: "Phòng Mổ Bỏ Hoang",  side:  1, zCenter:   8, locked: true,  hasKey: true,  isExit: false, keyPos: { x:  8.5, z:   9.6 } },
+  { id: 5, name: "Kho Dược & Khí Oxy", side: -1, zCenter:  22, locked: false, hasKey: true,  isExit: false, keyPos: { x: -8.0, z:  23.4 } },
+  { id: 6, name: "Phòng Cách Ly Cuối", side:  1, zCenter:  36, locked: true,  hasKey: false, isExit: true,  keyPos: null },
 ];
 
 let currentStage = 1;
@@ -64,10 +71,13 @@ const COLS = ROOM_C * 3;
 const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(1));
 const elevatedProps = [];
 const propColliders = [];
+const wallColliders = []; // Va chạm tường trực tiếp cho Màn 2
 const keys = [];
 const doors = [];
 const animatedMeshes = [];
 let exitPos = null;
+let playerSpawn = { x: 0, z: 0 };
+let monsterSpawn = { x: 0, z: 0 };
 
 // =====================================================================
 // TẠO QUÁI 3D SILHOUETTE TỪ FILE hien.png (HÌNH ĐẾN ĐÂU DÀY ĐẾN ĐÓ)
@@ -90,7 +100,6 @@ function createSilhouetteExtrudedMesh(image, width = 1.9, height = 2.9, depth = 
     ctx.drawImage(image, 0, 0, sw, sh);
     const imgData = ctx.getImageData(0, 0, sw, sh).data;
 
-    // Tạo material mặt trước/sau giữ nguyên texture sắc nét
     const frontMat = new THREE.MeshStandardMaterial({
       map: hienTex,
       transparent: true,
@@ -100,12 +109,10 @@ function createSilhouetteExtrudedMesh(image, width = 1.9, height = 2.9, depth = 
       metalness: 0.1,
     });
 
-    // Độ dày từng voxel pixel để tạo thành khối đặc 3D theo đúng viền ảnh
     const stepX = width / sw;
     const stepY = height / sh;
     const voxelGeo = new THREE.BoxGeometry(stepX * 1.08, stepY * 1.08, depth);
 
-    // Đếm pixel đặc
     const solidPixels = [];
     for (let y = 0; y < sh; y++) {
       for (let x = 0; x < sw; x++) {
@@ -136,15 +143,13 @@ function createSilhouetteExtrudedMesh(image, width = 1.9, height = 2.9, depth = 
         dummy.position.set(p.x, p.y, 0);
         dummy.updateMatrix();
         inst.setMatrixAt(i, dummy.matrix);
-        // Làm viền tối hơn nhẹ để có chiều sâu 3D nổi khối
-        color.setRGB(p.r / 255 * 0.85, p.g / 255 * 0.85, p.b / 255 * 0.85);
+        color.setRGB((p.r / 255) * 0.85, (p.g / 255) * 0.85, (p.b / 255) * 0.85);
         inst.setColorAt(i, color);
       });
       inst.instanceMatrix.needsUpdate = true;
       if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
       group.add(inst);
 
-      // Ốp 2 mặt texture sắc nét phía trước và sau khối silhouette
       const frontPlane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), frontMat);
       frontPlane.position.z = depth * 0.5 + 0.008;
       group.add(frontPlane);
@@ -156,9 +161,7 @@ function createSilhouetteExtrudedMesh(image, width = 1.9, height = 2.9, depth = 
 
       return group;
     }
-  } catch (_) {
-    // Fallback xếp lớp nếu không đọc được pixel (ví dụ CORS)
-  }
+  } catch (_) {}
 
   for (let i = 0; i < layers; i++) {
     const z = -depth / 2 + (i / Math.max(1, layers - 1)) * depth;
@@ -225,7 +228,7 @@ hienImgObj.onload = () => {
 hienImgObj.src = "hien.png";
 
 // =====================================================================
-// TEXTURE TẠO RÊU BÁM, Ố MỐC, TRẦN LƯỚI BỆNH VIỆN
+// TEXTURE & CHÌA KHÓA 3D
 // =====================================================================
 function makeKey3D() {
   const g = new THREE.Group();
@@ -275,20 +278,13 @@ function makeTileTexture(baseHex, lineHex, accentHex, mossy = false) {
   ctx.lineWidth = 4;
   ctx.strokeRect(2, 2, 252, 252);
 
-  ctx.strokeStyle = "rgba(255,255,255,0.08)";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(128, 0); ctx.lineTo(128, 256);
-  ctx.moveTo(0, 128); ctx.lineTo(256, 128);
-  ctx.stroke();
-
   if (mossy) {
-    for (let i = 0; i < 48; i++) {
+    for (let i = 0; i < 54; i++) {
       const x = ((i * 73) % 240) + 8;
       const y = ((i * 137) % 240) + 8;
-      const r = 10 + (i % 26);
+      const r = 10 + (i % 28);
       const grad = ctx.createRadialGradient(x, y, 2, x, y, r);
-      grad.addColorStop(0, i % 3 === 0 ? "rgba(42, 77, 29, 0.58)" : "rgba(20, 28, 20, 0.48)");
+      grad.addColorStop(0, i % 3 === 0 ? "rgba(42, 77, 29, 0.62)" : "rgba(18, 25, 18, 0.5)");
       grad.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = grad;
       ctx.beginPath();
@@ -318,24 +314,24 @@ function makeGrimyWallTexture(baseHex, mossy = false) {
   ctx.fillStyle = "#" + baseHex.toString(16).padStart(6, "0");
   ctx.fillRect(0, 0, 256, 256);
 
-  for (let i = 0; i < 28; i++) {
-    const x = (i * 31) % 256;
+  for (let i = 0; i < 32; i++) {
+    const x = (i * 29) % 256;
     const w = 6 + (i % 14);
-    const h = 95 + (i * 19) % 160;
+    const h = 95 + ((i * 19) % 160);
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "rgba(12, 18, 12, 0.48)");
-    g.addColorStop(1, "rgba(12, 18, 12, 0)");
+    g.addColorStop(0, "rgba(10, 16, 10, 0.52)");
+    g.addColorStop(1, "rgba(10, 16, 10, 0)");
     ctx.fillStyle = g;
     ctx.fillRect(x, 0, w, h);
   }
 
   if (mossy) {
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 48; i++) {
       const x = (i * 59) % 256;
-      const y = 135 + ((i * 37) % 116);
-      const r = 12 + (i % 26);
+      const y = 128 + ((i * 37) % 124);
+      const r = 12 + (i % 28);
       const rg = ctx.createRadialGradient(x, y, 2, x, y, r);
-      rg.addColorStop(0, i % 2 === 0 ? "rgba(56, 98, 34, 0.74)" : "rgba(25, 43, 22, 0.68)");
+      rg.addColorStop(0, i % 2 === 0 ? "rgba(56, 98, 34, 0.78)" : "rgba(25, 43, 22, 0.72)");
       rg.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = rg;
       ctx.beginPath();
@@ -355,7 +351,7 @@ function makeCeilingGridTexture() {
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#1b211e";
+  ctx.fillStyle = "#161c19";
   ctx.fillRect(0, 0, 256, 256);
 
   for (let r = 0; r < 4; r++) {
@@ -363,7 +359,7 @@ function makeCeilingGridTexture() {
       const x = c * 64 + 3;
       const y = r * 64 + 3;
       const isLit = (r + c) % 5 === 0;
-      ctx.fillStyle = isLit ? "#9fb3a8" : ((r * 7 + c) % 3 === 0 ? "#253322" : "#2f3733");
+      ctx.fillStyle = isLit ? "#9fb3a8" : (r * 7 + c) % 3 === 0 ? "#253322" : "#2f3733";
       ctx.fillRect(x, y, 58, 58);
     }
   }
@@ -399,7 +395,289 @@ function makeHazardTexture() {
 }
 
 // =====================================================================
-// ĐỒ VẬT CHI TIẾT MÀN 1 + DÃY LAN CAN BỆNH VIỆN BỎ HOANG MÀN 2
+// HỆ THỐNG MODEL 3D ĐỒ BỎ HOANG TỰ DỰNG RIÊNG CHO BỆNH VIỆN (MÀN 2)
+// =====================================================================
+const HOSP_MATS = {
+  rust:    new THREE.MeshStandardMaterial({ color: 0x6b3420, roughness: 0.92, metalness: 0.25 }),
+  steel:   new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.65, metalness: 0.55 }),
+  dark:    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85, metalness: 0.4 }),
+  tarp:    new THREE.MeshStandardMaterial({ color: 0x2b594b, roughness: 0.9, side: THREE.DoubleSide }),
+  moss:    new THREE.MeshStandardMaterial({ color: 0x3b5d1e, roughness: 0.96 }),
+  rail:    new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.55, metalness: 0.35 }),
+  oxy:     new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.5, metalness: 0.45 }),
+  cabinet: new THREE.MeshStandardMaterial({ color: 0x9aa5a0, roughness: 0.82 }),
+  blood:   new THREE.MeshStandardMaterial({ color: 0x5c1414, roughness: 0.7 }),
+  bulb:    new THREE.MeshBasicMaterial({ color: 0xd9f99d }),
+};
+
+function addBox(g, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.rotation.set(rx, ry, rz);
+  g.add(m);
+  return m;
+}
+
+function buildHospitalRailingSegment3D(length = 4.8) {
+  const g = new THREE.Group();
+  addBox(g, length, 0.12, 0.14, HOSP_MATS.rail, 0, 1.12, 0);
+  addBox(g, length, 0.08, 0.1, HOSP_MATS.steel, 0, 0.52, 0);
+  addBox(g, length, 0.09, 0.16, HOSP_MATS.moss, 0, 1.13, 0.02);
+  const posts = Math.max(3, Math.floor(length / 1.1));
+  for (let i = 0; i <= posts; i++) {
+    const px = -length / 2 + (i / posts) * length;
+    addBox(g, 0.08, 1.14, 0.08, HOSP_MATS.rust, px, 0.57, 0);
+  }
+  return g;
+}
+
+function buildAbandonedStretcher3D() {
+  const g = new THREE.Group();
+  addBox(g, 2.2, 0.09, 0.88, HOSP_MATS.rust, 0, 0.55, 0, 0.04, 0, -0.05);
+  addBox(g, 2.0, 0.16, 0.78, HOSP_MATS.tarp, 0, 0.68, 0, 0.08, 0.06, -0.04);
+  [[-0.9, -0.35], [0.9, -0.35], [-0.9, 0.35], [0.9, 0.35]].forEach(([x, z], idx) => {
+    const len = idx === 2 ? 0.32 : 0.55;
+    addBox(g, 0.07, len, 0.07, HOSP_MATS.dark, x, len / 2, z);
+  });
+  return g;
+}
+
+function buildBrokenWheelchair3D() {
+  const g = new THREE.Group();
+  addBox(g, 0.64, 0.08, 0.6, HOSP_MATS.dark, 0, 0.45, 0, 0.15, 0, 0.32);
+  addBox(g, 0.64, 0.62, 0.08, HOSP_MATS.rust, 0, 0.78, -0.28, 0.15, 0, 0.32);
+  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.04, 10, 20), HOSP_MATS.dark);
+  wheel.rotation.y = Math.PI / 2;
+  wheel.position.set(0.38, 0.34, 0);
+  g.add(wheel);
+  return g;
+}
+
+function buildRustedHospitalBed3D() {
+  const g = new THREE.Group();
+  addBox(g, 1.2, 0.12, 2.25, HOSP_MATS.rust, 0, 0.52, 0);
+  addBox(g, 1.02, 0.14, 1.55, HOSP_MATS.tarp, 0, 0.64, 0.25, 0, 0.08, 0);
+  addBox(g, 1.24, 1.05, 0.09, HOSP_MATS.steel, 0, 0.98, -1.08);
+  [[-0.54, -1.0], [0.54, -1.0], [-0.54, 1.0], [0.54, 1.0]].forEach(([x, z]) => {
+    addBox(g, 0.08, 0.52, 0.08, HOSP_MATS.dark, x, 0.26, z);
+  });
+  return g;
+}
+
+function buildBrokenMedicineCabinet3D() {
+  const g = new THREE.Group();
+  addBox(g, 1.1, 1.75, 0.52, HOSP_MATS.cabinet, 0, 0.88, 0);
+  addBox(g, 0.52, 1.55, 0.06, HOSP_MATS.rust, -0.35, 0.88, 0.38, 0, -0.55, 0);
+  addBox(g, 0.22, 0.22, 0.22, HOSP_MATS.blood, 0.18, 1.86, 0.04);
+  return g;
+}
+
+function buildBentIvStand3D() {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.08, 14), HOSP_MATS.dark);
+  base.position.y = 0.04;
+  g.add(base);
+  addBox(g, 0.05, 1.85, 0.05, HOSP_MATS.steel, 0.08, 0.92, 0, 0, 0, -0.16);
+  addBox(g, 0.24, 0.34, 0.08, HOSP_MATS.oxy, 0.24, 1.72, 0, 0, 0, -0.2);
+  return g;
+}
+
+function buildOxygenTanks3D() {
+  const g = new THREE.Group();
+  [-0.22, 0.22].forEach((x, i) => {
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.35, 16), HOSP_MATS.oxy);
+    tank.position.set(x, 0.18, 0);
+    tank.rotation.z = Math.PI / 2 + (i ? 0.06 : -0.04);
+    g.add(tank);
+  });
+  return g;
+}
+
+function buildFlickeringTubeLight3D() {
+  const g = new THREE.Group();
+  addBox(g, 1.6, 0.08, 0.22, HOSP_MATS.dark, 0, 3.65, 0, 0, 0, 0.14);
+  const tube = addBox(g, 1.45, 0.07, 0.1, HOSP_MATS.bulb, 0, 3.55, 0, 0, 0, 0.14);
+  animatedMeshes.push({ mesh: tube, type: "blink", offset: Math.random() * 10 });
+  return g;
+}
+
+function buildTrashPile3D() {
+  const g = new THREE.Group();
+  addBox(g, 0.85, 0.52, 0.72, HOSP_MATS.rust, -0.2, 0.26, 0.1, 0, 0.4, 0);
+  addBox(g, 0.65, 0.42, 0.6, HOSP_MATS.moss, 0.35, 0.21, -0.2, 0, -0.3, 0);
+  const puddle = new THREE.Mesh(
+    new THREE.CircleGeometry(1.15, 20),
+    new THREE.MeshStandardMaterial({ color: 0x1e2d24, roughness: 0.15, metalness: 0.6 })
+  );
+  puddle.rotation.x = -Math.PI / 2;
+  puddle.position.y = 0.02;
+  g.add(puddle);
+  return g;
+}
+
+function addHospitalProp(mesh, x, y, z, rotY = 0, { blockW = 0, blockD = 0, standTopY = 0 } = {}) {
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = rotY;
+  scene.add(mesh);
+  if (blockW > 0 && blockD > 0) {
+    propColliders.push({ minX: x - blockW / 2, maxX: x + blockW / 2, minZ: z - blockD / 2, maxZ: z + blockD / 2, blockWalk: true });
+    if (standTopY > 0) {
+      elevatedProps.push({ minX: x - blockW / 2, maxX: x + blockW / 2, minZ: z - blockD / 2, maxZ: z + blockD / 2, topY: standTopY });
+    }
+  }
+}
+
+function addWorldWallCollider(cx, cz, w, d) {
+  wallColliders.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2 });
+}
+
+// =====================================================================
+// DỰNG MÀN 2: DÃY LAN CAN BỆNH VIỆN BỎ HOANG ĐỘC LẬP
+// =====================================================================
+function buildHospitalWing() {
+  wallColliders.length = 0;
+  elevatedProps.length = 0;
+  propColliders.length = 0;
+  keys.length = 0;
+  doors.length = 0;
+  animatedMeshes.length = 0;
+
+  const floorTex = makeTileTexture(0x263029, 0x1a241d, 0x4d7c0f, true);
+  floorTex.repeat.set(3, 18);
+  const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.94 });
+  const wallMat = new THREE.MeshStandardMaterial({ map: makeGrimyWallTexture(0x566153, true), roughness: 0.95 });
+  const ceilMat = new THREE.MeshStandardMaterial({ map: makeCeilingGridTexture(), roughness: 0.95, side: THREE.DoubleSide });
+
+  // Sàn & trần hành lang chính
+  const corrFloor = new THREE.Mesh(new THREE.PlaneGeometry(HOSP_CORRIDOR_W, HOSP_CORRIDOR_LEN), floorMat);
+  corrFloor.rotation.x = -Math.PI / 2;
+  scene.add(corrFloor);
+
+  const corrCeil = new THREE.Mesh(new THREE.PlaneGeometry(HOSP_CORRIDOR_W, HOSP_CORRIDOR_LEN), ceilMat);
+  corrCeil.rotation.x = Math.PI / 2;
+  corrCeil.position.y = WALL_H;
+  scene.add(corrCeil);
+
+  // Tường 2 đầu hành lang
+  const endWallGeo = new THREE.BoxGeometry(HOSP_CORRIDOR_W + 1, WALL_H, 0.8);
+  const wStart = new THREE.Mesh(endWallGeo, wallMat);
+  wStart.position.set(0, WALL_H / 2, -HOSP_CORRIDOR_LEN / 2);
+  scene.add(wStart);
+  const wEnd = new THREE.Mesh(endWallGeo, wallMat);
+  wEnd.position.set(0, WALL_H / 2, HOSP_CORRIDOR_LEN / 2);
+  scene.add(wEnd);
+  addWorldWallCollider(0, -HOSP_CORRIDOR_LEN / 2, HOSP_CORRIDOR_W + 1, 0.8);
+  addWorldWallCollider(0, HOSP_CORRIDOR_LEN / 2, HOSP_CORRIDOR_W + 1, 0.8);
+
+  // Dãy lan can dọc hai bên hành lang nối các phòng
+  for (let z = -44; z <= 44; z += 4.8) {
+    const railL = buildHospitalRailingSegment3D(4.8);
+    railL.position.set(-HOSP_CORRIDOR_W / 2, 0, z);
+    railL.rotation.y = Math.PI / 2;
+    scene.add(railL);
+
+    const railR = buildHospitalRailingSegment3D(4.8);
+    railR.position.set(HOSP_CORRIDOR_W / 2, 0, z);
+    railR.rotation.y = -Math.PI / 2;
+    scene.add(railR);
+
+    const colL = new THREE.Mesh(new THREE.BoxGeometry(0.45, WALL_H, 0.45), HOSP_MATS.moss);
+    colL.position.set(-HOSP_CORRIDOR_W / 2, WALL_H / 2, z - 2.4);
+    scene.add(colL);
+    const colR = colL.clone();
+    colR.position.x = HOSP_CORRIDOR_W / 2;
+    scene.add(colR);
+
+    if (Math.abs(z) % 9.6 < 0.5) {
+      const light = new THREE.PointLight(0xb7d1b0, 0.55, 16);
+      light.position.set(0, WALL_H - 0.5, z);
+      scene.add(light);
+      addHospitalProp(buildFlickeringTubeLight3D(), 0, 0, z, 0);
+    }
+  }
+
+  // Dựng 6 phòng bệnh viện nhô ra 2 bên hành lang
+  for (const hr of HOSPITAL_ROOMS) {
+    const xCenter = hr.side * (HOSP_CORRIDOR_W / 2 + HOSP_ROOM_W / 2);
+    const zCenter = hr.zCenter;
+
+    const rFloor = new THREE.Mesh(new THREE.PlaneGeometry(HOSP_ROOM_W, HOSP_ROOM_D), floorMat);
+    rFloor.rotation.x = -Math.PI / 2;
+    rFloor.position.set(xCenter, 0.01, zCenter);
+    scene.add(rFloor);
+
+    const rCeil = new THREE.Mesh(new THREE.PlaneGeometry(HOSP_ROOM_W, HOSP_ROOM_D), ceilMat);
+    rCeil.rotation.x = Math.PI / 2;
+    rCeil.position.set(xCenter, WALL_H, zCenter);
+    scene.add(rCeil);
+
+    const backW = new THREE.Mesh(new THREE.BoxGeometry(0.6, WALL_H, HOSP_ROOM_D), wallMat);
+    backW.position.set(xCenter + hr.side * (HOSP_ROOM_W / 2), WALL_H / 2, zCenter);
+    scene.add(backW);
+    addWorldWallCollider(xCenter + hr.side * (HOSP_ROOM_W / 2), zCenter, 0.6, HOSP_ROOM_D);
+
+    const sideW1 = new THREE.Mesh(new THREE.BoxGeometry(HOSP_ROOM_W, WALL_H, 0.6), wallMat);
+    sideW1.position.set(xCenter, WALL_H / 2, zCenter - HOSP_ROOM_D / 2);
+    scene.add(sideW1);
+    addWorldWallCollider(xCenter, zCenter - HOSP_ROOM_D / 2, HOSP_ROOM_W, 0.6);
+
+    const sideW2 = sideW1.clone();
+    sideW2.position.z = zCenter + HOSP_ROOM_D / 2;
+    scene.add(sideW2);
+    addWorldWallCollider(xCenter, zCenter + HOSP_ROOM_D / 2, HOSP_ROOM_W, 0.6);
+
+    // Cửa phòng (khóa / mở xen kẽ; phòng 6 bắt buộc khóa)
+    const doorX = hr.side * (HOSP_CORRIDOR_W / 2 + 0.15);
+    const doorMat = new THREE.MeshStandardMaterial({ color: hr.locked ? 0x7f1d1d : 0x14532d, roughness: 0.7 });
+    const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.2, 2.8), doorMat);
+    doorMesh.position.set(doorX, 1.6, zCenter);
+    scene.add(doorMesh);
+
+    const doorObj = {
+      roomId: hr.id,
+      locked: hr.locked,
+      x: doorX,
+      z: zCenter,
+      mesh: doorMesh,
+      pivot: null,
+      statusMat: null,
+    };
+    if (!hr.locked) {
+      doorMesh.rotation.y = Math.PI * 0.48;
+      doorMesh.position.x += hr.side > 0 ? 1.05 : -1.05;
+    }
+    doors.push(doorObj);
+
+    // Bố trí nhiều đồ bỏ hoang 3D trong mỗi phòng
+    addHospitalProp(buildRustedHospitalBed3D(), xCenter + hr.side * 1.9, 0, zCenter - 2.2, hr.side * 0.25, { blockW: 1.3, blockD: 2.2, standTopY: 0.8 });
+    addHospitalProp(buildAbandonedStretcher3D(), xCenter + hr.side * 1.4, 0, zCenter + 2.3, -hr.side * 0.3, { blockW: 2.0, blockD: 0.9, standTopY: 0.8 });
+    addHospitalProp(buildBrokenMedicineCabinet3D(), xCenter + hr.side * 3.7, 0, zCenter - 0.5, hr.side > 0 ? -Math.PI / 2 : Math.PI / 2, { blockW: 1.1, blockD: 0.7 });
+    addHospitalProp(buildBentIvStand3D(), xCenter + hr.side * 0.3, 0, zCenter - 2.6, 0);
+    addHospitalProp(buildOxygenTanks3D(), xCenter + hr.side * 3.3, 0, zCenter + 2.6, 0.4);
+    addHospitalProp(buildBrokenWheelchair3D(), xCenter - hr.side * 0.9, 0, zCenter + 2.5, 0.8, { blockW: 0.8, blockD: 0.8 });
+    addHospitalProp(buildTrashPile3D(), xCenter + hr.side * 2.5, 0, zCenter + 0.5, 0.2);
+
+    if (hr.hasKey && hr.keyPos) {
+      keys.push({ roomId: hr.id, collected: false, x: hr.keyPos.x, z: hr.keyPos.z });
+    }
+    if (hr.isExit) {
+      exitPos = { x: xCenter + hr.side * 2.6, z: zCenter };
+      const beacon = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.6, 0.6, WALL_H, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.38, side: THREE.DoubleSide })
+      );
+      beacon.position.set(exitPos.x, WALL_H / 2, exitPos.z);
+      scene.add(beacon);
+      animatedMeshes.push({ mesh: beacon, type: "spin" });
+    }
+  }
+
+  playerSpawn = { x: 0, z: -40 };
+  monsterSpawn = { x: 0, z: 28 };
+}
+
+// =====================================================================
+// ĐỒ VẬT CHI TIẾT MÀN 1 (TRƯỜNG HỌC)
 // =====================================================================
 function makeDetailedProp(type) {
   const g = new THREE.Group();
@@ -408,7 +686,6 @@ function makeDetailedProp(type) {
   const metal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.4 });
   const darkMetal = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.65, roughness: 0.35 });
   const screenMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-  const mossMat = new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.95 });
 
   const addPart = (w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -424,427 +701,118 @@ function makeDetailedProp(type) {
     addPart(2.75, 0.08, 0.12, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), 0, 0.92, 0.6);
     addPart(0.92, 0.52, 0.08, darkMetal, -0.55, 1.49, -0.26);
     addPart(0.82, 0.42, 0.04, screenMat, -0.55, 1.49, -0.21);
-    addPart(0.55, 0.04, 0.22, darkMetal, -0.55, 1.24, 0.05);
-    addPart(0.24, 0.18, 0.34, new THREE.MeshStandardMaterial({ color: 0xf8fafc }), 0.78, 1.31, 0.08);
   } else if (type === "ghecho") {
     const seatMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.85 });
     addPart(2.3, 0.12, 0.68, seatMat, 0, 0.56, 0);
     addPart(2.3, 0.52, 0.1, seatMat, 0, 0.88, -0.29);
-    addPart(2.36, 0.08, 0.14, metal, 0, 0.48, 0);
-    [-1.02, 1.02].forEach((x) => {
-      addPart(0.1, 0.56, 0.66, metal, x, 0.28, 0);
-      addPart(0.08, 0.28, 0.58, darkMetal, x, 0.74, 0.02);
-    });
-  } else if (type === "hosp_bench") {
-    const teal = new THREE.MeshStandardMaterial({ color: 0x264e52, roughness: 0.86 });
-    const chrome = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.42 });
-    addPart(2.75, 0.1, 0.64, teal, 0, 0.54, 0);
-    addPart(2.75, 0.48, 0.09, teal, 0, 0.84, -0.28);
-    addPart(2.8, 0.07, 0.12, chrome, 0, 0.47, 0);
-    [-1.18, 0, 1.18].forEach((x) => {
-      addPart(0.09, 0.48, 0.62, chrome, x, 0.24, 0);
-      addPart(0.08, 0.28, 0.56, darkMetal, x, 0.72, 0.02);
-    });
-    addPart(0.65, 0.06, 0.35, mossMat, -0.8, 0.6, 0.05);
-  } else if (type === "hosp_stretcher") {
-    const tarpMat = new THREE.MeshStandardMaterial({ color: 0x2b6e5c, roughness: 0.78 });
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.5 });
-    addPart(2.15, 0.1, 0.92, frameMat, 0, 0.66, 0);
-    addPart(2.05, 0.28, 0.84, tarpMat, 0, 0.84, 0);
-    addPart(1.3, 0.16, 0.62, tarpMat, -0.1, 1.0, 0.05, 0.08, 0.14, 0.06);
-    [[-0.92, -0.38], [0.92, -0.38], [-0.92, 0.38], [0.92, 0.38]].forEach(([x, z]) => {
-      addPart(0.08, 0.66, 0.08, frameMat, x, 0.33, z);
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12), darkMetal);
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(x, 0.11, z);
-      g.add(wheel);
-    });
-  } else if (type === "hosp_wheelchair") {
-    const seat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
-    addPart(0.68, 0.08, 0.64, seat, 0, 0.54, 0);
-    addPart(0.68, 0.66, 0.08, seat, 0, 0.89, -0.3);
-    addPart(0.62, 0.06, 0.14, metal, 0, 0.24, 0.36);
-    [-0.36, 0.36].forEach((x) => {
-      addPart(0.06, 1.08, 0.06, metal, x, 0.54, -0.34);
-      const bigWheel = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.04, 10, 22), darkMetal);
-      bigWheel.rotation.y = Math.PI / 2;
-      bigWheel.position.set(x * 1.15, 0.38, -0.05);
-      g.add(bigWheel);
-      const smallWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.07, 12), darkMetal);
-      smallWheel.rotation.z = Math.PI / 2;
-      smallWheel.position.set(x, 0.1, 0.34);
-      g.add(smallWheel);
-    });
-  } else if (type === "hosp_curtain") {
-    const curtainMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.85, side: THREE.DoubleSide });
-    const rodMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.35 });
-    addPart(2.7, 0.07, 0.07, rodMat, 0, 2.75, 0);
-    for (let i = -5; i <= 5; i++) {
-      addPart(0.24, 2.25, 0.12 + (Math.abs(i) % 2) * 0.06, curtainMat, i * 0.23, 1.55, (i % 2) * 0.04);
-    }
-    [-1.32, 1.32].forEach((x) => addPart(0.07, 2.75, 0.07, rodMat, x, 1.375, 0));
-  } else if (type === "hosp_monitor") {
-    const cartMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.65 });
-    addPart(0.76, 0.08, 0.76, darkMetal, 0, 0.1, 0);
-    addPart(0.1, 1.15, 0.1, cartMat, 0, 0.65, 0);
-    addPart(0.84, 0.08, 0.68, cartMat, 0, 1.22, 0.04);
-    addPart(0.68, 0.48, 0.12, darkMetal, 0, 1.58, -0.06);
-    addPart(0.58, 0.38, 0.04, new THREE.MeshBasicMaterial({ color: 0x22c55e }), 0, 1.58, 0.01);
-    const oxy = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.17, 0.17, 1.35, 16),
-      new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.5, roughness: 0.4 })
-    );
-    oxy.position.set(0.45, 1.9, -0.15);
-    g.add(oxy);
-  } else if (type === "hosp_bed") {
-    const frame = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.4, roughness: 0.6 });
-    const sheet = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9 });
-    addPart(1.18, 0.14, 2.25, frame, 0, 0.55, 0);
-    addPart(1.06, 0.22, 2.1, sheet, 0, 0.72, 0);
-    addPart(0.76, 0.18, 0.48, new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }), 0, 0.92, -0.78);
-    addPart(1.22, 1.05, 0.1, frame, 0, 0.95, -1.1);
-    addPart(1.22, 0.65, 0.1, frame, 0, 0.75, 1.1);
-  } else if (type === "hosp_cabinet") {
-    const cabMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.72 });
-    addPart(0.82, 1.05, 0.64, cabMat, 0, 0.54, 0);
-    [0.26, 0.54, 0.82].forEach((y) => {
-      addPart(0.74, 0.22, 0.04, new THREE.MeshStandardMaterial({ color: 0x94a3b8 }), 0, y, 0.33);
-      addPart(0.22, 0.04, 0.06, metal, 0, y + 0.04, 0.36);
-    });
-    addPart(0.14, 0.18, 0.14, new THREE.MeshStandardMaterial({ color: 0xdc2626 }), -0.16, 1.16, 0.06);
-    addPart(0.12, 0.14, 0.12, new THREE.MeshStandardMaterial({ color: 0xf8fafc }), 0.14, 1.14, -0.04);
-  } else if (type === "hosp_teddy") {
-    const fur = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.95 });
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), fur);
-    head.position.set(0, 0.64, 0);
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 14), fur);
-    body.scale.set(1, 1.15, 0.9);
-    body.position.set(0, 0.28, 0);
-    const earL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), fur);
-    earL.position.set(-0.2, 0.84, 0);
-    const earR = earL.clone();
-    earR.position.set(0.2, 0.84, 0);
-    g.add(head, body, earL, earR);
-  } else if (type === "hosp_pillar") {
-    const concrete = new THREE.MeshStandardMaterial({ color: 0x5c6358, roughness: 0.92 });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.42, 1.12), mossMat);
-    base.position.y = 0.21;
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, WALL_H - 0.72, 18), concrete);
-    shaft.position.y = WALL_H / 2;
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.34, 1.06), concrete);
-    cap.position.y = WALL_H - 0.17;
-    const mossRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.08, 8, 20), mossMat);
-    mossRing.rotation.x = Math.PI / 2;
-    mossRing.position.y = 1.05;
-    g.add(base, shaft, cap, mossRing);
-  } else if (type === "hosp_railing") {
-    // Dãy lan can tay vịn bệnh viện hoàn chỉnh nối các phòng
-    const railBar = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.5, metalness: 0.3 });
-    const railTrim = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
-    addPart(4.8, 0.16, 0.16, railTrim, 0, 1.18, 0);
-    addPart(4.8, 0.08, 0.18, railBar, 0, 1.18, 0.01);
-    addPart(4.8, 0.08, 0.12, metal, 0, 0.58, 0);
-    [-2.2, -1.1, 0, 1.1, 2.2].forEach((x) => {
-      addPart(0.08, 1.18, 0.08, darkMetal, x, 0.59, -0.02);
-    });
-    addPart(1.2, 0.18, 0.2, mossMat, 0.6, 1.18, 0.03);
-  } else if (type === "chaucay") {
-    const pot = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.46, 0.33, 0.66, 16),
-      new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.8 })
-    );
-    pot.position.y = 0.33;
-    g.add(pot);
-    addPart(0.98, 0.08, 0.98, darkWood, 0, 0.64, 0);
-    const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.08, 14), new THREE.MeshStandardMaterial({ color: 0x291d14 }));
-    soil.position.y = 0.64;
-    g.add(soil);
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.78 });
-    const leafLight = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.72 });
-    const l1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.56, 0), leafMat);
-    l1.position.set(0, 1.12, 0);
-    const l2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), leafLight);
-    l2.position.set(0.28, 1.38, 0.14);
-    const l3 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 0), leafMat);
-    l3.position.set(-0.26, 1.28, -0.18);
-    g.add(l1, l2, l3);
-  } else if (type === "thungrac") {
-    const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.29, 0.76, 16), metal);
-    bin.position.y = 0.38;
-    g.add(bin);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.04, 10, 20), darkMetal);
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.76;
-    g.add(rim);
+    [-1.02, 1.02].forEach((x) => addPart(0.1, 0.56, 0.66, metal, x, 0.28, 0));
   } else if (type === "banco") {
     addPart(2.3, 0.12, 1.08, wood, 0, 1.08, 0);
-    addPart(2.34, 0.05, 1.12, darkWood, 0, 1.15, 0);
     [[-1.02, -0.45], [1.02, -0.45], [-1.02, 0.45], [1.02, 0.45]].forEach(([x, z]) => addPart(0.1, 1.06, 0.1, metal, x, 0.53, z));
-    addPart(0.85, 0.08, 0.55, new THREE.MeshStandardMaterial({ color: 0xf8fafc }), -0.45, 1.21, 0);
-  } else if (type === "gheco") {
-    addPart(0.76, 0.1, 0.72, darkWood, 0, 0.56, 0);
-    addPart(0.76, 0.58, 0.1, darkWood, 0, 0.88, -0.32);
-    [[-0.31, -0.28], [0.31, -0.28], [-0.31, 0.28], [0.31, 0.28]].forEach(([x, z]) => addPart(0.08, 0.54, 0.08, metal, x, 0.27, z));
   } else if (type === "banghehs") {
     addPart(1.9, 0.1, 0.78, wood, 0, 0.98, -0.25);
     addPart(1.9, 0.1, 0.64, wood, 0, 0.55, 0.42);
     [[-0.84, -0.25], [0.84, -0.25]].forEach(([x, z]) => addPart(0.1, 0.96, 0.74, metal, x, 0.48, z));
-    [[-0.84, 0.42], [0.84, 0.42]].forEach(([x, z]) => addPart(0.08, 0.52, 0.56, metal, x, 0.26, z));
   } else if (type === "banghemaytinh") {
     addPart(2.2, 0.12, 0.98, wood, 0, 1.1, -0.15);
-    [[-1.0, -0.54], [1.0, -0.54], [-1.0, 0.24], [1.0, 0.24]].forEach(([x, z]) => addPart(0.1, 1.06, 0.1, metal, x, 0.53, z));
     addPart(0.88, 0.52, 0.07, darkMetal, 0, 1.44, -0.38);
     addPart(0.79, 0.44, 0.03, screenMat, 0, 1.44, -0.34);
-    addPart(0.56, 0.03, 0.2, darkMetal, 0, 1.18, -0.05);
-    addPart(0.32, 0.56, 0.52, darkMetal, 0.78, 1.44, -0.24);
-    addPart(0.06, 0.06, 0.06, new THREE.MeshBasicMaterial({ color: 0x22c55e }), 0.78, 1.64, 0.03);
-    addPart(0.68, 0.1, 0.62, darkWood, 0, 0.6, 0.65);
-  } else if (type === "dongho") {
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.14, 24), darkMetal);
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 2.6;
-    const face = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.16, 24), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
-    face.rotation.x = Math.PI / 2;
-    face.position.y = 2.6;
-    g.add(rim, face);
-    addPart(0.04, 0.26, 0.04, darkMetal, 0, 2.72, 0.09);
-    addPart(0.2, 0.04, 0.04, new THREE.MeshBasicMaterial({ color: 0xef4444 }), 0.1, 2.6, 0.1);
-  } else if (type === "bangden") {
-    addPart(3.55, 1.42, 0.16, new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.9 }), 0, 2.15, 0);
-    addPart(3.68, 0.12, 0.28, darkWood, 0, 1.42, 0.06);
-    addPart(3.68, 0.1, 0.24, darkWood, 0, 2.88, 0.04);
-    addPart(0.65, 0.07, 0.12, new THREE.MeshStandardMaterial({ color: 0xf8fafc }), -0.7, 1.51, 0.14);
   } else if (type === "kesach") {
     addPart(2.36, 2.5, 0.12, darkWood, 0, 1.25, -0.35);
     [0.12, 0.76, 1.4, 2.04, 2.5].forEach((y) => addPart(2.4, 0.09, 0.78, darkWood, 0, y, 0));
-    [-1.15, 1.15].forEach((x) => addPart(0.12, 2.5, 0.78, darkWood, x, 1.25, 0));
-    const bookColors = [0xef4444, 0x3b82f6, 0x22c55e, 0xf59e0b, 0xa855f7, 0xec4899];
-    [0.2, 0.84, 1.48, 2.12].forEach((y, rowIdx) => {
-      for (let i = -4; i <= 4; i++) {
-        const hBook = 0.36 + ((i * 7 + rowIdx * 3) % 4) * 0.04;
-        addPart(
-          0.18, hBook, 0.44,
-          new THREE.MeshStandardMaterial({ color: bookColors[(i + rowIdx + 6) % bookColors.length] }),
-          i * 0.22, y + hBook / 2, 0.04
-        );
-      }
-    });
-  } else if (type === "banthuvien") {
-    addPart(2.65, 0.14, 1.28, wood, 0, 1.1, 0);
-    [[-1.18, -0.52], [1.18, -0.52], [-1.18, 0.52], [1.18, 0.52]].forEach(([x, z]) => addPart(0.14, 1.06, 0.14, darkWood, x, 0.53, z));
-    addPart(0.55, 0.09, 0.42, new THREE.MeshStandardMaterial({ color: 0x3b82f6 }), -0.75, 1.21, 0.1);
-  } else if (type === "ghebac") {
-    addPart(1.06, 0.12, 0.96, metal, 0, 0.86, 0);
-    addPart(1.06, 0.1, 0.96, metal, 0, 0.45, 0.15);
-    [[-0.46, -0.38], [0.46, -0.38], [-0.46, 0.38], [0.46, 0.38]].forEach(([x, z]) => addPart(0.09, 0.86, 0.09, metal, x, 0.43, z));
-  } else if (type === "den") {
-    addPart(1.9, 0.1, 0.62, metal, 0, WALL_H - 0.1, 0);
-    addPart(1.74, 0.08, 0.46, new THREE.MeshBasicMaterial({ color: 0xdbeafe }), 0, WALL_H - 0.18, 0);
   } else if (type === "thunggo") {
     addPart(1.38, 1.24, 1.38, new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.85 }), 0, 0.62, 0);
-    addPart(1.44, 0.14, 0.08, darkWood, 0, 0.35, 0.7);
-    addPart(1.44, 0.14, 0.08, darkWood, 0, 0.92, 0.7);
-    addPart(1.44, 0.14, 0.08, darkWood, 0, 0.62, -0.7);
-  } else if (type === "thang") {
-    const warn = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.55 });
-    [-0.46, 0.46].forEach((x) => {
-      addPart(0.08, 1.88, 0.08, warn, x, 0.94, -0.25, 0.18);
-      addPart(0.08, 1.88, 0.08, warn, x, 0.94, 0.25, -0.18);
-    });
-    [0.5, 1.0, 1.5].forEach((y) => addPart(0.96, 0.07, 0.14, warn, 0, y, -0.12));
-  } else if (type === "kesat") {
-    [0.12, 0.72, 1.32, 1.92, 2.42].forEach((y) => addPart(2.38, 0.08, 0.98, metal, 0, y, 0));
-    [[-1.14, -0.44], [1.14, -0.44], [-1.14, 0.44], [1.14, 0.44]].forEach(([x, z]) => addPart(0.09, 2.46, 0.09, darkMetal, x, 1.23, z));
-    addPart(0.65, 0.42, 0.52, new THREE.MeshStandardMaterial({ color: 0x0284c7 }), -0.65, 0.96, 0);
-  } else if (type === "xeday") {
-    addPart(1.02, 0.1, 0.92, metal, 0, 0.26, 0);
-    addPart(1.02, 0.08, 0.92, metal, 0, 0.86, 0);
-    addPart(0.1, 1.38, 0.1, darkMetal, -0.44, 0.94, -0.36);
-    addPart(0.1, 1.38, 0.1, darkMetal, 0.44, 0.94, -0.36);
-    [[-0.44, -0.36], [0.44, -0.36], [-0.44, 0.36], [0.44, 0.36]].forEach(([x, z]) => {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12), darkMetal);
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(x, 0.12, z);
-      g.add(wheel);
-    });
-  } else if (type === "dochuachay") {
-    addPart(1.18, 1.35, 0.5, new THREE.MeshStandardMaterial({ color: 0x991b1b }), 0, 1.25, 0);
-    addPart(1.02, 0.92, 0.06, new THREE.MeshBasicMaterial({ color: 0xfef2f2 }), 0, 1.25, 0.26);
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.68, 12), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
-    tank.position.set(0, 0.52, 0.35);
-    g.add(tank);
-  } else if (type === "bien") {
-    addPart(2.2, 0.68, 0.24, new THREE.MeshBasicMaterial({ color: 0x16a34a }), 0, 2.95, 0);
-    addPart(2.3, 0.08, 0.28, darkMetal, 0, 3.31, 0);
-  } else if (type === "canhbao") {
-    const base = addPart(0.68, 0.12, 0.68, darkMetal, 0, 0.06, 0);
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.18, 14), new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309 }));
-    b.position.y = 0.68;
-    g.add(base, b);
-  } else if (type === "hangrao") {
-    const hazardMat = new THREE.MeshStandardMaterial({ map: makeHazardTexture(), roughness: 0.6 });
-    addPart(2.25, 0.22, 0.22, hazardMat, 0, 0.96, 0);
-    [-0.96, 0.96].forEach((x) => addPart(0.14, 1.12, 0.14, darkMetal, x, 0.56, 0));
-  } else if (type === "tham") {
-    addPart(2.9, 0.04, 1.88, new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.95 }), 0, 0.02, 0);
-    addPart(3.04, 0.03, 2.02, new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.9 }), 0, 0.015, 0);
-  } else if (type === "cotden") {
-    addPart(0.52, 0.26, 0.52, darkMetal, 0, 0.13, 0);
-    addPart(0.14, 2.95, 0.14, metal, 0, 1.52, 0);
-    const bulb = addPart(0.38, 0.38, 0.38, new THREE.MeshBasicMaterial({ color: 0xfef08a }), 0, 3.06, 0);
-    animatedMeshes.push({ mesh: bulb, type: "pulse" });
-  } else if (type === "serverrack") {
-    addPart(1.32, 2.45, 1.08, darkMetal, 0, 1.225, 0);
-    for (let i = 0; i < 6; i++) {
-      const led = addPart(0.18, 0.08, 0.05, new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x22d3ee : 0x4ade80 }), -0.36 + i * 0.14, 0.55 + i * 0.28, 0.55);
-      animatedMeshes.push({ mesh: led, type: "blink", offset: i });
-    }
-  } else if (type === "denban") {
-    addPart(0.42, 0.08, 0.42, darkMetal, 0, 0.04, 0);
-    addPart(0.06, 0.56, 0.06, metal, 0, 0.31, 0);
-    addPart(0.36, 0.15, 0.26, new THREE.MeshBasicMaterial({ color: 0xfde68a }), 0.05, 0.59, 0);
   } else if (type === "thungphi") {
-    const drumMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.45, roughness: 0.48 });
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 1.2, 18), drumMat);
+    const drum = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.48, 0.48, 1.2, 18),
+      new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.45, roughness: 0.48 })
+    );
     drum.position.y = 0.6;
     g.add(drum);
-    addPart(1.02, 0.08, 1.02, darkMetal, 0, 0.35, 0);
-    addPart(1.02, 0.08, 1.02, darkMetal, 0, 0.92, 0);
   } else if (type === "pallet") {
     addPart(1.85, 0.16, 1.44, wood, 0, 0.08, 0);
     addPart(1.56, 0.88, 1.18, new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.84 }), 0, 0.6, 0);
-  } else if (type === "denthothat") {
-    const sign = addPart(1.55, 0.44, 0.18, new THREE.MeshBasicMaterial({ color: 0x16a34a }), 0, 2.86, 0);
-    animatedMeshes.push({ mesh: sign, type: "pulse" });
-  } else if (type === "tuhoso") {
-    addPart(1.3, 1.85, 0.68, metal, 0, 0.925, 0);
-    [0.42, 0.88, 1.34, 1.72].forEach((y) => {
-      addPart(1.16, 0.32, 0.06, darkMetal, 0, y, 0.35);
-      addPart(0.28, 0.05, 0.05, new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.8 }), 0, y, 0.39);
-    });
-  } else if (type === "manhinhphu") {
-    addPart(1.45, 0.82, 0.1, darkMetal, 0, 2.25, 0);
-    addPart(1.34, 0.72, 0.04, new THREE.MeshBasicMaterial({ color: 0x0ea5e9 }), 0, 2.25, 0.05);
-    addPart(0.12, 0.5, 0.12, metal, 0, 1.65, -0.02);
+  } else if (type === "hangrao") {
+    addPart(2.25, 0.22, 0.22, new THREE.MeshStandardMaterial({ map: makeHazardTexture() }), 0, 0.96, 0);
+    [-0.96, 0.96].forEach((x) => addPart(0.14, 1.12, 0.14, darkMetal, x, 0.56, 0));
   } else {
-    addPart(1.4, 1.0, 1.0, wood, 0, 0.5, 0);
+    addPart(1.3, 0.95, 0.95, wood, 0, 0.48, 0);
   }
-
   return g;
 }
 
 function addProp(scene, _fileName, type, x, z, { w = 1.6, d = 1.0, rotY = 0, standable = false, standY = 1.15, blockWalk = true }) {
-  const holder = new THREE.Group();
-  scene.add(holder);
-
   const fb = makeDetailedProp(type);
   fb.position.set(x, 0, z);
   fb.rotation.y = rotY;
-  holder.add(fb);
-
-  if (standable) {
-    elevatedProps.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, topY: standY });
-  }
-  if (blockWalk) {
-    propColliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, blockWalk: true });
-  }
+  scene.add(fb);
+  if (standable) elevatedProps.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, topY: standY });
+  if (blockWalk) propColliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, blockWalk: true });
 }
 
 function gridToWorld(r, c) {
   return { x: (c - COLS / 2 + 0.5) * CELL, z: (r - ROWS / 2 + 0.5) * CELL };
 }
-
 function worldToGrid(x, z) {
   return { c: Math.floor(x / CELL + COLS / 2), r: Math.floor(z / CELL + ROWS / 2) };
 }
-
 function getRoomAtGrid(r, c) {
-  const gr = Math.floor(r / ROOM_R);
-  const gc = Math.floor(c / ROOM_C);
+  const gr = Math.floor(r / ROOM_R), gc = Math.floor(c / ROOM_C);
   return activeRooms.find((rm) => rm.gr === gr && rm.gc === gc) || activeRooms[0];
 }
 
 function buildMaze6Rooms() {
-  activeRooms = currentStage === 2 ? STAGE_2_ROOMS : STAGE_1_ROOMS;
-
+  activeRooms = STAGE_1_ROOMS;
   for (let r = 0; r < ROWS; r++) grid[r].fill(1);
   elevatedProps.length = 0;
   propColliders.length = 0;
+  wallColliders.length = 0;
   keys.length = 0;
   doors.length = 0;
   animatedMeshes.length = 0;
 
   for (const room of activeRooms) {
-    const br = room.gr * ROOM_R;
-    const bc = room.gc * ROOM_C;
-
+    const br = room.gr * ROOM_R, bc = room.gc * ROOM_C;
     for (let r = br + 1; r < br + ROOM_R - 1; r++) {
-      for (let c = bc + 1; c < bc + ROOM_C - 1; c++) {
-        grid[r][c] = 0;
-      }
+      for (let c = bc + 1; c < bc + ROOM_C - 1; c++) grid[r][c] = 0;
     }
-
     if (!room.isExit) {
-      if (room.id % 2 === 1) {
-        grid[br + 2][bc + 4] = 1;
-        grid[br + 3][bc + 4] = 1;
-      } else {
-        grid[br + 4][bc + 2] = 1;
-        grid[br + 4][bc + 3] = 1;
-      }
+      if (room.id % 2 === 1) { grid[br + 2][bc + 4] = 1; grid[br + 3][bc + 4] = 1; }
+      else { grid[br + 4][bc + 2] = 1; grid[br + 4][bc + 3] = 1; }
     }
-
     if (room.hasKey) {
       const kp = gridToWorld(br + 1, bc + ROOM_C - 2);
       keys.push({ roomId: room.id, collected: false, x: kp.x, z: kp.z });
     }
-    if (room.isExit) {
-      exitPos = gridToWorld(br + 4, bc + 4);
-    }
+    if (room.isExit) exitPos = gridToWorld(br + 4, bc + 4);
   }
 
   for (let i = 0; i < activeRooms.length - 1; i++) {
-    const a = activeRooms[i];
-    const b = activeRooms[i + 1];
+    const a = activeRooms[i], b = activeRooms[i + 1];
     const brA = a.gr * ROOM_R, bcA = a.gc * ROOM_C;
     const brB = b.gr * ROOM_R, bcB = b.gc * ROOM_C;
-
     let dr, dc, rotY = 0;
-    if (b.gc === a.gc + 1) {
-      dr = brA + 4; dc = bcA + ROOM_C - 1;
-      grid[dr][dc] = 0; grid[dr][bcB] = 0;
-      rotY = Math.PI / 2;
-    } else if (b.gc === a.gc - 1) {
-      dr = brA + 4; dc = bcA;
-      grid[dr][dc] = 0; grid[dr][bcB + ROOM_C - 1] = 0;
-      rotY = Math.PI / 2;
-    } else if (b.gr === a.gr + 1) {
-      dr = brA + ROOM_R - 1; dc = bcA + 4;
-      grid[dr][dc] = 0; grid[brB][dc] = 0;
-      rotY = 0;
-    }
-
+    if (b.gc === a.gc + 1) { dr = brA + 4; dc = bcA + ROOM_C - 1; grid[dr][dc] = 0; grid[dr][bcB] = 0; rotY = Math.PI / 2; }
+    else if (b.gc === a.gc - 1) { dr = brA + 4; dc = bcA; grid[dr][dc] = 0; grid[dr][bcB + ROOM_C - 1] = 0; rotY = Math.PI / 2; }
+    else if (b.gr === a.gr + 1) { dr = brA + ROOM_R - 1; dc = bcA + 4; grid[dr][dc] = 0; grid[brB][dc] = 0; rotY = 0; }
     const dp = gridToWorld(dr, dc);
-    doors.push({ roomId: b.id, locked: b.locked, x: dp.x, z: dp.z, rotY, pivot: null, statusMat: null });
+    doors.push({ roomId: b.id, locked: b.locked, x: dp.x, z: dp.z, rotY, pivot: null, statusMat: null, mesh: null });
   }
+
+  const sp = gridToWorld(4, 2);
+  playerSpawn = { x: sp.x, z: sp.z };
+  const mp = gridToWorld(6, 6);
+  monsterSpawn = { x: mp.x, z: mp.z };
 }
 
 function buildStylishRooms(scene) {
-  const roomW = ROOM_C * CELL;
-  const roomD = ROOM_R * CELL;
-  const isHospital = currentStage === 2;
-  const ceilTex = isHospital ? makeCeilingGridTexture() : null;
-
+  const roomW = ROOM_C * CELL, roomD = ROOM_R * CELL;
   for (const room of activeRooms) {
     const theme = ROOM_THEMES[room.theme] || ROOM_THEMES.lobby;
     const center = gridToWorld(room.gr * ROOM_R + ROOM_R / 2 - 0.5, room.gc * ROOM_C + ROOM_C / 2 - 0.5);
-
     const floorMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(roomW, roomD),
-      new THREE.MeshStandardMaterial({
-        map: makeTileTexture(theme.floor, theme.trim, theme.accent, isHospital),
-        roughness: isHospital ? 0.92 : 0.76,
-      })
+      new THREE.MeshStandardMaterial({ map: makeTileTexture(theme.floor, theme.trim, theme.accent, false), roughness: 0.76 })
     );
     floorMesh.rotation.x = -Math.PI / 2;
     floorMesh.position.set(center.x, 0.01, center.z);
@@ -852,75 +820,27 @@ function buildStylishRooms(scene) {
 
     const ceiling = new THREE.Mesh(
       new THREE.PlaneGeometry(roomW, roomD),
-      new THREE.MeshStandardMaterial({
-        color: isHospital ? 0xffffff : theme.ceiling,
-        map: ceilTex || null,
-        roughness: 0.92,
-        side: THREE.DoubleSide,
-      })
+      new THREE.MeshStandardMaterial({ color: theme.ceiling, roughness: 0.92, side: THREE.DoubleSide })
     );
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.set(center.x, WALL_H + 0.02, center.z);
     scene.add(ceiling);
 
-    [-roomD * 0.25, 0, roomD * 0.25].forEach((offsetZ) => {
-      const beam = new THREE.Mesh(
-        new THREE.BoxGeometry(roomW * 0.96, 0.24, 0.34),
-        new THREE.MeshStandardMaterial({ color: theme.trim, roughness: 0.85 })
-      );
-      beam.position.set(center.x, WALL_H - 0.12, center.z + offsetZ);
-      scene.add(beam);
-    });
-
-    const light = new THREE.PointLight(theme.light, isHospital ? 0.58 : 0.78, CELL * 7.2);
+    const light = new THREE.PointLight(theme.light, 0.78, CELL * 7.2);
     light.position.set(center.x, WALL_H - 0.55, center.z);
     scene.add(light);
-
-    const strip = new THREE.Mesh(
-      new THREE.BoxGeometry(roomW * 0.48, 0.06, 0.18),
-      new THREE.MeshBasicMaterial({ color: isHospital ? 0x65a30d : theme.accent })
-    );
-    strip.position.set(center.x, WALL_H - 0.06, center.z);
-    scene.add(strip);
   }
 
   const wallGeo = new THREE.BoxGeometry(CELL, WALL_H, CELL);
-  const baseTrimGeo = new THREE.BoxGeometry(CELL * 1.03, 0.34, CELL * 1.03);
-  const midBandGeo = new THREE.BoxGeometry(CELL * 1.015, 0.14, CELL * 1.015);
-  const crownGeo = new THREE.BoxGeometry(CELL * 1.03, 0.22, CELL * 1.03);
-
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       if (grid[r][c] !== 1) continue;
       const room = getRoomAtGrid(r, c);
       const theme = ROOM_THEMES[room.theme] || ROOM_THEMES.lobby;
       const pos = gridToWorld(r, c);
-
-      const wallMat = isHospital
-        ? new THREE.MeshStandardMaterial({ map: makeGrimyWallTexture(theme.wall, true), roughness: 0.94 })
-        : new THREE.MeshStandardMaterial({ color: theme.wall, roughness: 0.82 });
-
-      const w = new THREE.Mesh(wallGeo, wallMat);
+      const w = new THREE.Mesh(wallGeo, new THREE.MeshStandardMaterial({ color: theme.wall, roughness: 0.82 }));
       w.position.set(pos.x, WALL_H / 2, pos.z);
       scene.add(w);
-
-      const baseTrim = new THREE.Mesh(
-        baseTrimGeo,
-        new THREE.MeshStandardMaterial({ color: isHospital ? 0x2f4328 : theme.trim, roughness: 0.88 })
-      );
-      baseTrim.position.set(pos.x, 0.17, pos.z);
-      scene.add(baseTrim);
-
-      const midBand = new THREE.Mesh(
-        midBandGeo,
-        new THREE.MeshStandardMaterial({ color: isHospital ? 0x3b82f6 : theme.accent, roughness: 0.65 })
-      );
-      midBand.position.set(pos.x, 1.18, pos.z);
-      scene.add(midBand);
-
-      const crown = new THREE.Mesh(crownGeo, new THREE.MeshStandardMaterial({ color: theme.trim, roughness: 0.82 }));
-      crown.position.set(pos.x, WALL_H - 0.11, pos.z);
-      scene.add(crown);
     }
   }
 
@@ -932,159 +852,36 @@ function buildStylishRooms(scene) {
     beacon.position.set(exitPos.x, WALL_H / 2, exitPos.z);
     scene.add(beacon);
     animatedMeshes.push({ mesh: beacon, type: "spin" });
-
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(1.15, 0.08, 10, 28),
-      new THREE.MeshBasicMaterial({ color: 0x4ade80 })
-    );
-    ring.rotation.x = Math.PI / 2;
-    ring.position.set(exitPos.x, 0.08, exitPos.z);
-    scene.add(ring);
   }
 }
 
 function populateFurniture6Rooms(scene) {
   for (const room of activeRooms) {
-    const br = room.gr * ROOM_R;
-    const bc = room.gc * ROOM_C;
+    const br = room.gr * ROOM_R, bc = room.gc * ROOM_C;
     const pA = gridToWorld(br + 2, bc + 2);
     const pB = gridToWorld(br + 5, bc + 2);
     const pC = gridToWorld(br + 5, bc + 5);
     const pD = gridToWorld(br + 2, bc + 6);
-    const center = gridToWorld(br + 4, bc + 4);
 
-    addProp(scene, "den.glb", "den", center.x, center.z, { w: 1.8, d: 0.6, blockWalk: false });
-
-    if (currentStage === 2) {
-      // Cột kết cấu rêu bám ở góc phòng
-      addProp(scene, "hosp_pillar.glb", "hosp_pillar", pA.x - 1.9, pA.z - 1.5, { w: 1.05, d: 1.05 });
-      addProp(scene, "hosp_pillar.glb", "hosp_pillar", pD.x + 1.4, pD.z + 1.6, { w: 1.05, d: 1.05 });
-
-      // DÃY LAN CAN NỐI CÁC PHÒNG VỚI NHAU DỌC HAI BÊN HÀNH LANG
-      const railTopZ = gridToWorld(br + 1, bc + 4).z - 1.6;
-      const railBotZ = gridToWorld(br + 6, bc + 4).z + 1.2;
-      addProp(scene, "hosp_railing.glb", "hosp_railing", center.x - 2.4, railTopZ, { w: 4.8, d: 0.3, blockWalk: false });
-      addProp(scene, "hosp_railing.glb", "hosp_railing", center.x + 2.4, railTopZ, { w: 4.8, d: 0.3, blockWalk: false });
-      addProp(scene, "hosp_railing.glb", "hosp_railing", center.x - 2.4, railBotZ, { w: 4.8, d: 0.3, blockWalk: false });
-      addProp(scene, "hosp_railing.glb", "hosp_railing", center.x + 2.4, railBotZ, { w: 4.8, d: 0.3, blockWalk: false });
-      addProp(scene, "hosp_railing.glb", "hosp_railing", center.x - 4.8, center.z, { w: 0.3, d: 4.8, rotY: Math.PI / 2, blockWalk: false });
-
-      // Đồ vật bệnh viện bố trí cực dày & chi tiết
-      addProp(scene, "hosp_bench.glb", "hosp_bench", pB.x, pB.z, { w: 2.75, d: 0.78, standable: true, standY: 0.72 });
-      addProp(scene, "hosp_bench.glb", "hosp_bench", pC.x, pC.z + 1.25, { w: 2.75, d: 0.78, rotY: Math.PI, standable: true, standY: 0.72 });
-      addProp(scene, "hosp_wheelchair.glb", "hosp_wheelchair", center.x - 0.6, center.z + 0.6, { w: 0.95, d: 0.95 });
-      addProp(scene, "hosp_cabinet.glb", "hosp_cabinet", pA.x + 1.4, pA.z, { w: 0.9, d: 0.7, standable: true, standY: 1.12 });
-      addProp(scene, "hosp_monitor.glb", "hosp_monitor", pA.x + 2.5, pA.z + 0.2, { w: 0.95, d: 0.85 });
-      addProp(scene, "dochuachay.glb", "dochuachay", pA.x + 3.1, pA.z + 0.9, { w: 1.1, d: 0.6, blockWalk: false });
-      addProp(scene, "thungrac.glb", "thungrac", pB.x + 1.8, pB.z - 0.4, { w: 0.7, d: 0.7, blockWalk: false });
-
-      if (room.theme === "hosp_corridor" || room.theme === "hosp_triage") {
-        addProp(scene, "hosp_curtain.glb", "hosp_curtain", pD.x - 1.2, pD.z + 0.4, { w: 2.6, d: 0.35, blockWalk: false });
-        addProp(scene, "hosp_stretcher.glb", "hosp_stretcher", pD.x - 0.8, pD.z + 1.6, { w: 2.1, d: 1.05, standable: true, standY: 1.05 });
-        addProp(scene, "hosp_teddy.glb", "hosp_teddy", pA.x + 1.4, pA.z + 0.95, { w: 0.5, d: 0.5, blockWalk: false });
-        addProp(scene, "canhbao.glb", "canhbao", center.x + 1.4, center.z - 0.4, { w: 0.7, d: 0.7, blockWalk: false });
-        addProp(scene, "xeday.glb", "xeday", pC.x - 1.4, pC.z, { w: 1.1, d: 0.9, blockWalk: false });
-      } else if (room.theme === "hosp_ward") {
-        addProp(scene, "hosp_bed.glb", "hosp_bed", pA.x, pA.z + 1.3, { w: 1.25, d: 2.2, standable: true, standY: 0.96 });
-        addProp(scene, "hosp_bed.glb", "hosp_bed", pC.x, pC.z - 0.6, { w: 1.25, d: 2.2, standable: true, standY: 0.96 });
-        addProp(scene, "hosp_curtain.glb", "hosp_curtain", pC.x - 1.2, pC.z - 0.6, { w: 2.5, d: 0.3, rotY: Math.PI / 2, blockWalk: false });
-        addProp(scene, "hosp_teddy.glb", "hosp_teddy", pA.x, pA.z + 1.1, { w: 0.5, d: 0.5, blockWalk: false });
-        addProp(scene, "xeday.glb", "xeday", pD.x, pD.z, { w: 1.1, d: 0.9, blockWalk: false });
-        addProp(scene, "hosp_monitor.glb", "hosp_monitor", pC.x + 1.2, pC.z - 0.4, { w: 0.95, d: 0.85 });
-      } else if (room.theme === "hosp_surgery") {
-        addProp(scene, "hosp_stretcher.glb", "hosp_stretcher", center.x, center.z, { w: 2.15, d: 1.05, standable: true, standY: 1.08 });
-        addProp(scene, "hosp_stretcher.glb", "hosp_stretcher", pA.x, pA.z + 1.5, { w: 2.15, d: 1.05, standable: true, standY: 1.08 });
-        addProp(scene, "hosp_monitor.glb", "hosp_monitor", pC.x, pC.z, { w: 0.95, d: 0.85 });
-        addProp(scene, "thungphi.glb", "thungphi", pD.x, pD.z, { w: 1.0, d: 1.0, standable: true, standY: 1.2 });
-        addProp(scene, "hangrao.glb", "hangrao", pB.x, pB.z + 1.2, { w: 2.2, d: 0.4 });
-        addProp(scene, "canhbao.glb", "canhbao", pB.x + 1.4, pB.z + 1.2, { w: 0.7, d: 0.7, blockWalk: false });
-      } else if (room.theme === "hosp_pharmacy") {
-        addProp(scene, "kesat.glb", "kesat", pA.x, pA.z + 1.4, { w: 2.35, d: 0.95 });
-        addProp(scene, "kesat.glb", "kesat", pC.x, pC.z - 0.8, { w: 2.35, d: 0.95 });
-        addProp(scene, "pallet.glb", "pallet", pD.x, pD.z, { w: 1.85, d: 1.4, standable: true, standY: 1.04 });
-        addProp(scene, "thunggo.glb", "thunggo", pB.x + 1.3, pB.z, { w: 1.35, d: 1.35, standable: true, standY: 1.24 });
-        addProp(scene, "hosp_cabinet.glb", "hosp_cabinet", pC.x + 1.4, pC.z, { w: 0.9, d: 0.7, standable: true, standY: 1.12 });
-      } else {
-        addProp(scene, "bien.glb", "bien", exitPos.x, exitPos.z - 0.85, { w: 2.25, d: 0.4, blockWalk: false });
-        addProp(scene, "denthothat.glb", "denthothat", exitPos.x, exitPos.z + 1.35, { w: 1.6, d: 0.3, blockWalk: false });
-        addProp(scene, "hosp_stretcher.glb", "hosp_stretcher", exitPos.x - 2.1, exitPos.z, { w: 2.1, d: 1.0, standable: true, standY: 1.05 });
-        addProp(scene, "hosp_monitor.glb", "hosp_monitor", exitPos.x + 2.1, exitPos.z - 0.4, { w: 0.95, d: 0.85 });
-        addProp(scene, "hangrao.glb", "hangrao", pA.x, pA.z + 0.6, { w: 2.25, d: 0.5 });
-      }
-      return;
-    }
-
-    // Màn 1 trường học
     if (room.theme === "lobby") {
-      addProp(scene, "tham.glb", "tham", center.x, center.z + 1.2, { w: 2.9, d: 1.9, blockWalk: false });
-      addProp(scene, "banletan.glb", "banletan", pA.x, pA.z, { w: 2.9, d: 1.2, standable: true, standY: 1.24 });
-      addProp(scene, "tuhoso.glb", "tuhoso", pA.x - 1.5, pA.z - 0.9, { w: 1.3, d: 0.7 });
-      addProp(scene, "ghecho.glb", "ghecho", pB.x, pB.z, { w: 2.3, d: 0.8, standable: true, standY: 0.72 });
-      addProp(scene, "ghecho.glb", "ghecho", pB.x, pB.z + 1.35, { w: 2.3, d: 0.8, standable: true, standY: 0.72 });
-      addProp(scene, "chaucay.glb", "chaucay", pC.x, pC.z, { w: 1.0, d: 1.0 });
-      addProp(scene, "chaucay.glb", "chaucay", pB.x + 1.4, pB.z + 0.9, { w: 0.9, d: 0.9 });
-      addProp(scene, "cotden.glb", "cotden", pD.x - 1.2, pD.z, { w: 0.6, d: 0.6 });
-      addProp(scene, "thungrac.glb", "thungrac", pD.x, pD.z, { w: 0.7, d: 0.7, blockWalk: false });
-      addProp(scene, "dongho.glb", "dongho", center.x, br + 1.2, { w: 0.9, d: 0.25, blockWalk: false });
-      addProp(scene, "canhbao.glb", "canhbao", center.x - 1.6, center.z + 0.4, { w: 0.8, d: 0.8, blockWalk: false });
+      addProp(scene, "", "banletan", pA.x, pA.z, { w: 2.9, d: 1.2, standable: true, standY: 1.24 });
+      addProp(scene, "", "ghecho", pB.x, pB.z, { w: 2.3, d: 0.8, standable: true, standY: 0.72 });
     } else if (room.theme === "classroom") {
-      addProp(scene, "banco.glb", "banco", pA.x, pA.z, { w: 2.3, d: 1.1, standable: true, standY: 1.16 });
-      addProp(scene, "gheco.glb", "gheco", pA.x, pA.z + 1.3, { w: 0.9, d: 0.9, standable: true, standY: 0.62 });
-      addProp(scene, "banghehs.glb", "banghehs", pB.x, pB.z, { w: 1.9, d: 1.3, standable: true, standY: 1.04 });
-      addProp(scene, "banghehs.glb", "banghehs", pC.x, pC.z, { w: 1.9, d: 1.3, standable: true, standY: 1.04 });
-      addProp(scene, "banghehs.glb", "banghehs", pC.x, pC.z - 1.4, { w: 1.9, d: 1.3, standable: true, standY: 1.04 });
-      addProp(scene, "kesach.glb", "kesach", pD.x, pD.z, { w: 2.1, d: 0.8 });
-      addProp(scene, "tuhoso.glb", "tuhoso", pB.x - 1.4, pB.z, { w: 1.2, d: 0.7 });
-      addProp(scene, "bangden.glb", "bangden", center.x, br + 1.2, { w: 3.5, d: 0.25, blockWalk: false });
-      addProp(scene, "dongho.glb", "dongho", pD.x, pD.z - 1.2, { w: 0.8, d: 0.25, blockWalk: false });
-      addProp(scene, "thungrac.glb", "thungrac", pC.x + 1.5, pC.z, { w: 0.7, d: 0.7, blockWalk: false });
-      addProp(scene, "chaucay.glb", "chaucay", pA.x - 1.3, pA.z - 0.5, { w: 0.9, d: 0.9 });
+      addProp(scene, "", "banco", pA.x, pA.z, { w: 2.3, d: 1.1, standable: true, standY: 1.16 });
+      addProp(scene, "", "banghehs", pB.x, pB.z, { w: 1.9, d: 1.3, standable: true, standY: 1.04 });
+      addProp(scene, "", "banghehs", pC.x, pC.z, { w: 1.9, d: 1.3, standable: true, standY: 1.04 });
     } else if (room.theme === "lab") {
-      addProp(scene, "banghemaytinh.glb", "banghemaytinh", pA.x, pA.z, { w: 2.2, d: 1.5, standable: true, standY: 1.18 });
-      addProp(scene, "banghemaytinh.glb", "banghemaytinh", pB.x, pB.z, { w: 2.2, d: 1.5, standable: true, standY: 1.18 });
-      addProp(scene, "banghemaytinh.glb", "banghemaytinh", pC.x, pC.z, { w: 2.2, d: 1.5, standable: true, standY: 1.18 });
-      addProp(scene, "serverrack.glb", "serverrack", pD.x, pD.z, { w: 1.3, d: 1.05 });
-      addProp(scene, "serverrack.glb", "serverrack", pD.x, pD.z + 1.45, { w: 1.3, d: 1.05 });
-      addProp(scene, "serverrack.glb", "serverrack", pD.x - 1.45, pD.z + 1.45, { w: 1.3, d: 1.05 });
-      addProp(scene, "manhinhphu.glb", "manhinhphu", center.x, br + 1.25, { w: 1.5, d: 0.25, blockWalk: false });
-      addProp(scene, "ghecho.glb", "ghecho", pD.x - 1.5, pD.z, { w: 2.0, d: 0.8, standable: true, standY: 0.72 });
-      addProp(scene, "thungrac.glb", "thungrac", pA.x + 1.5, pA.z, { w: 0.7, d: 0.7, blockWalk: false });
-      addProp(scene, "xeday.glb", "xeday", pC.x + 1.4, pC.z - 0.6, { w: 1.1, d: 0.9, blockWalk: false });
+      addProp(scene, "", "banghemaytinh", pA.x, pA.z, { w: 2.2, d: 1.5, standable: true, standY: 1.18 });
+      addProp(scene, "", "banghemaytinh", pB.x, pB.z, { w: 2.2, d: 1.5, standable: true, standY: 1.18 });
     } else if (room.theme === "library") {
-      addProp(scene, "kesach.glb", "kesach", pA.x, pA.z, { w: 2.4, d: 0.9 });
-      addProp(scene, "kesach.glb", "kesach", pA.x + 2.5, pA.z, { w: 2.4, d: 0.9, rotY: Math.PI });
-      addProp(scene, "kesach.glb", "kesach", pA.x, pA.z + 1.65, { w: 2.4, d: 0.9 });
-      addProp(scene, "kesach.glb", "kesach", pA.x + 2.5, pA.z + 1.65, { w: 2.4, d: 0.9, rotY: Math.PI });
-      addProp(scene, "kesach.glb", "kesach", pC.x, pC.z, { w: 2.4, d: 0.9, rotY: Math.PI / 2 });
-      addProp(scene, "kesach.glb", "kesach", pC.x + 1.35, pC.z, { w: 2.4, d: 0.9, rotY: -Math.PI / 2 });
-      addProp(scene, "kesach.glb", "kesach", pD.x, pD.z, { w: 2.4, d: 0.9 });
-      addProp(scene, "banthuvien.glb", "banthuvien", pB.x, pB.z, { w: 2.65, d: 1.3, standable: true, standY: 1.18 });
-      addProp(scene, "denban.glb", "denban", pB.x, pB.z, { w: 0.5, d: 0.5, blockWalk: false });
-      addProp(scene, "ghebac.glb", "ghebac", pB.x - 1.3, pB.z + 0.6, { w: 1.1, d: 1.0, standable: true, standY: 0.9 });
-      addProp(scene, "chaucay.glb", "chaucay", pD.x - 1.5, pD.z, { w: 1.0, d: 1.0 });
-      addProp(scene, "xeday.glb", "xeday", pB.x + 1.4, pB.z - 0.6, { w: 1.1, d: 0.9, blockWalk: false });
-      addProp(scene, "thungrac.glb", "thungrac", pB.x + 1.7, pB.z + 0.8, { w: 0.7, d: 0.7, blockWalk: false });
+      addProp(scene, "", "kesach", pA.x, pA.z, { w: 2.4, d: 0.9 });
+      addProp(scene, "", "kesach", pC.x, pC.z, { w: 2.4, d: 0.9 });
     } else if (room.theme === "storage") {
-      addProp(scene, "kesat.glb", "kesat", pA.x, pA.z, { w: 2.4, d: 1.0 });
-      addProp(scene, "kesat.glb", "kesat", pA.x, pA.z + 1.5, { w: 2.4, d: 1.0 });
-      addProp(scene, "pallet.glb", "pallet", pA.x + 1.8, pA.z, { w: 1.85, d: 1.4, standable: true, standY: 1.04 });
-      addProp(scene, "thunggo.glb", "thunggo", pB.x, pB.z, { w: 1.4, d: 1.4, standable: true, standY: 1.26 });
-      addProp(scene, "thungphi.glb", "thungphi", pB.x + 1.3, pB.z, { w: 1.0, d: 1.0, standable: true, standY: 1.2 });
-      addProp(scene, "thungphi.glb", "thungphi", pC.x + 1.3, pC.z - 0.8, { w: 1.0, d: 1.0, standable: true, standY: 1.2 });
-      addProp(scene, "thang.glb", "thang", pC.x, pC.z, { w: 1.2, d: 1.2, standable: true, standY: 1.56 });
-      addProp(scene, "xeday.glb", "xeday", pD.x, pD.z, { w: 1.2, d: 1.0, blockWalk: false });
-      addProp(scene, "dochuachay.glb", "dochuachay", center.x + 1.7, center.z, { w: 1.2, d: 0.6, blockWalk: false });
-      addProp(scene, "canhbao.glb", "canhbao", pC.x - 1.2, pC.z + 0.6, { w: 0.8, d: 0.8, blockWalk: false });
+      addProp(scene, "", "thunggo", pB.x, pB.z, { w: 1.4, d: 1.4, standable: true, standY: 1.26 });
+      addProp(scene, "", "pallet", pD.x, pD.z, { w: 1.85, d: 1.4, standable: true, standY: 1.04 });
     } else if (room.theme === "exit") {
-      addProp(scene, "bien.glb", "bien", exitPos.x, exitPos.z - 0.85, { w: 2.25, d: 0.4, blockWalk: false });
-      addProp(scene, "denthothat.glb", "denthothat", exitPos.x, exitPos.z + 1.35, { w: 1.6, d: 0.3, blockWalk: false });
-      addProp(scene, "cotden.glb", "cotden", exitPos.x - 1.85, exitPos.z - 0.35, { w: 0.6, d: 0.6 });
-      addProp(scene, "cotden.glb", "cotden", exitPos.x + 1.85, exitPos.z - 0.35, { w: 0.6, d: 0.6 });
-      addProp(scene, "dochuachay.glb", "dochuachay", exitPos.x - 1.85, exitPos.z + 0.95, { w: 1.2, d: 0.6, blockWalk: false });
-      addProp(scene, "hangrao.glb", "hangrao", pA.x, pA.z + 0.6, { w: 2.25, d: 0.5 });
-      addProp(scene, "canhbao.glb", "canhbao", pA.x + 1.35, pA.z - 0.4, { w: 0.8, d: 0.8, blockWalk: false });
-      addProp(scene, "xeday.glb", "xeday", pD.x, pD.z - 0.5, { w: 1.2, d: 1.0, blockWalk: false });
-      addProp(scene, "thungphi.glb", "thungphi", pC.x, pC.z, { w: 1.0, d: 1.0, standable: true, standY: 1.2 });
+      addProp(scene, "", "hangrao", pA.x, pA.z, { w: 2.25, d: 0.5 });
+      addProp(scene, "", "thungphi", pC.x, pC.z, { w: 1.0, d: 1.0, standable: true, standY: 1.2 });
     }
   }
 }
@@ -1094,106 +891,21 @@ function buildSealedDoorFrame(d, theme) {
   frame.position.set(d.x, 0, d.z);
   frame.rotation.y = d.rotY;
 
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.4 });
-  const sealMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.9 });
-  const fillerMat = new THREE.MeshStandardMaterial({ color: theme.wall, roughness: 0.82 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: theme.trim, roughness: 0.6 });
-  const handleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.22 });
-  const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x38bdf8,
-    emissive: 0x0369a1,
-    emissiveIntensity: 0.35,
-    transparent: true,
-    opacity: 0.55,
-    roughness: 0.15,
-  });
   const statusMat = new THREE.MeshBasicMaterial({ color: d.locked ? 0xef4444 : 0x22c55e });
-
-  const openW = 2.52;
-  const openH = 3.36;
-
-  const sideFillW = (CELL - openW) / 2 + 0.18;
-  [-1, 1].forEach((side) => {
-    const filler = new THREE.Mesh(new THREE.BoxGeometry(sideFillW, WALL_H, CELL * 1.02), fillerMat);
-    filler.position.set(side * (openW / 2 + sideFillW / 2 - 0.08), WALL_H / 2, 0);
-    frame.add(filler);
-
-    const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.18, openH + 0.14, 0.72), frameMat);
-    jamb.position.set(side * (openW / 2 + 0.05), (openH + 0.14) / 2, 0);
-    frame.add(jamb);
-
-    const seal = new THREE.Mesh(new THREE.BoxGeometry(0.06, openH + 0.02, 0.34), sealMat);
-    seal.position.set(side * (openW / 2 - 0.01), openH / 2, 0);
-    frame.add(seal);
-  });
-
-  const headerH = WALL_H - openH + 0.08;
-  const header = new THREE.Mesh(new THREE.BoxGeometry(CELL * 1.04, headerH, CELL * 1.02), fillerMat);
-  header.position.set(0, openH + headerH / 2 - 0.04, 0);
-  frame.add(header);
-
-  const lintel = new THREE.Mesh(new THREE.BoxGeometry(openW + 0.36, 0.2, 0.76), frameMat);
-  lintel.position.set(0, openH + 0.06, 0);
-  frame.add(lintel);
-
-  const topSeal = new THREE.Mesh(new THREE.BoxGeometry(openW + 0.04, 0.06, 0.34), sealMat);
-  topSeal.position.set(0, openH - 0.02, 0);
-  frame.add(topSeal);
-
-  const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.14, 0.82), statusMat);
-  beacon.position.set(0, openH + 0.2, 0);
+  const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.16, 0.85), statusMat);
+  beacon.position.set(0, 3.55, 0);
   frame.add(beacon);
 
-  const threshold = new THREE.Mesh(new THREE.BoxGeometry(openW + 0.26, 0.06, 0.74), frameMat);
-  threshold.position.set(0, 0.03, 0);
-  frame.add(threshold);
-
   const pivot = new THREE.Group();
-  pivot.position.set(-openW / 2, 0, 0);
+  pivot.position.set(-1.26, 0, 0);
   frame.add(pivot);
 
-  const leafW = openW + 0.02;
-  const leafH = openH;
   const leaf = new THREE.Mesh(
-    new THREE.BoxGeometry(leafW, leafH, 0.28),
-    new THREE.MeshStandardMaterial({ color: currentStage === 2 ? 0x5c3c24 : 0x475569, metalness: 0.35, roughness: 0.7 })
+    new THREE.BoxGeometry(2.54, 3.36, 0.28),
+    new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.35, roughness: 0.7 })
   );
-  leaf.position.set(leafW / 2 - 0.01, leafH / 2, 0);
+  leaf.position.set(1.27, 1.68, 0);
   pivot.add(leaf);
-
-  [-0.15, 0.15].forEach((zOff) => {
-    const outerPanel = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.34, leafH - 0.4, 0.04), trimMat);
-    outerPanel.position.set(leafW / 2 - 0.01, leafH / 2, zOff);
-    pivot.add(outerPanel);
-
-    const upperFrame = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.62, 1.2, 0.05), frameMat);
-    upperFrame.position.set(leafW / 2 - 0.01, 2.28, zOff);
-    pivot.add(upperFrame);
-
-    const windowPane = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.92, 0.88, 0.06), glassMat);
-    windowPane.position.set(leafW / 2 - 0.01, 2.28, zOff);
-    pivot.add(windowPane);
-
-    const lowerPanel = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.62, 1.0, 0.05), frameMat);
-    lowerPanel.position.set(leafW / 2 - 0.01, 0.92, zOff);
-    pivot.add(lowerPanel);
-  });
-
-  [0.55, 1.65, 2.75].forEach((y) => {
-    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.22, 10), handleMat);
-    hinge.position.set(0.02, y, 0.16);
-    pivot.add(hinge);
-  });
-
-  [-0.2, 0.2].forEach((zOff) => {
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.46, 0.05), frameMat);
-    plate.position.set(leafW - 0.3, 1.48, zOff);
-    pivot.add(plate);
-
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.08), handleMat);
-    handle.position.set(leafW - 0.38, 1.54, zOff + (zOff > 0 ? 0.05 : -0.05));
-    pivot.add(handle);
-  });
 
   d.pivot = pivot;
   d.statusMat = statusMat;
@@ -1202,9 +914,73 @@ function buildSealedDoorFrame(d, theme) {
 }
 
 function applyDoorVisualState(d) {
-  if (!d.pivot) return;
-  d.pivot.rotation.y = d.locked ? 0 : Math.PI * 0.52;
+  if (d.pivot) {
+    d.pivot.rotation.y = d.locked ? 0 : Math.PI * 0.52;
+  } else if (d.mesh && !d.locked) {
+    d.mesh.rotation.y = Math.PI * 0.48;
+    d.mesh.position.x += d.mesh.position.x > 0 ? 1.05 : -1.05;
+    d.mesh.material.color.setHex(0x16a34a);
+  }
   if (d.statusMat) d.statusMat.color.setHex(d.locked ? 0xef4444 : 0x22c55e);
+}
+
+// =====================================================================
+// HỆ QUY CHIẾU CHUẨN — FIX LỖI ĐẢO NGƯỢC KHI XOAY & DI CHUYỂN
+// =====================================================================
+function getForwardVector(yaw) {
+  return { x: -Math.sin(yaw), z: -Math.cos(yaw) };
+}
+function getRightVector(yaw) {
+  return { x: Math.cos(yaw), z: -Math.sin(yaw) };
+}
+
+function isBlocked(x, z, footY = 0) {
+  if (currentStage === 2) {
+    if (Math.abs(x) > 12.6 || Math.abs(z) > HOSP_CORRIDOR_LEN / 2 - 0.5) return true;
+    if (Math.abs(x) > HOSP_CORRIDOR_W / 2 - 0.15) {
+      const inRoom = HOSPITAL_ROOMS.some(
+        (hr) => Math.abs(z - hr.zCenter) < HOSP_ROOM_D / 2 - 0.2 &&
+          (hr.side > 0 ? x >= HOSP_CORRIDOR_W / 2 - 0.2 : x <= -HOSP_CORRIDOR_W / 2 + 0.2)
+      );
+      if (!inRoom) return true;
+    }
+    for (const w of wallColliders) {
+      if (x >= w.minX - 0.36 && x <= w.maxX + 0.36 && z >= w.minZ - 0.36 && z <= w.maxZ + 0.36) return true;
+    }
+    for (const d of doors) {
+      if (d.locked && Math.hypot(x - d.x, z - d.z) < 1.9) return true;
+    }
+    for (const p of propColliders) {
+      if (!p.blockWalk) continue;
+      if (x >= p.minX - 0.32 && x <= p.maxX + 0.32 && z >= p.minZ - 0.32 && z <= p.maxZ + 0.32) {
+        const elev = elevatedProps.find((e) => e.minX === p.minX && e.maxX === p.maxX && e.minZ === p.minZ && e.maxZ === p.maxZ);
+        if (elev && footY >= elev.topY - 0.28) continue;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  const g = worldToGrid(x, z);
+  if (g.r < 0 || g.c < 0 || g.r >= ROWS || g.c >= COLS) return true;
+  if (grid[g.r][g.c] === 1) return true;
+  for (const d of doors) {
+    if (d.locked && Math.hypot(x - d.x, z - d.z) < 1.8) return true;
+  }
+  for (const p of propColliders) {
+    if (!p.blockWalk) continue;
+    if (x >= p.minX - 0.35 && x <= p.maxX + 0.35 && z >= p.minZ - 0.35 && z <= p.maxZ + 0.35) {
+      const elev = elevatedProps.find((e) => e.minX === p.minX && e.maxX === p.maxX && e.minZ === p.minZ && e.maxZ === p.maxZ);
+      if (elev && footY >= elev.topY - 0.28) continue;
+      return true;
+    }
+  }
+  return false;
+}
+
+function moveWithSlide(entity, dx, dz, footY = 0) {
+  if (!isBlocked(entity.x + dx, entity.z, footY)) entity.x += dx;
+  if (!isBlocked(entity.x, entity.z + dz, footY)) entity.z += dz;
 }
 
 // =====================================================================
@@ -1271,9 +1047,7 @@ function requestGamePointerLock() {
   try { canvasEl().requestPointerLock(); } catch (_) {}
 }
 function releaseGamePointerLock() {
-  try {
-    if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
-  } catch (_) {}
+  try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (_) {}
 }
 function syncCrosshair() {
   const ch = document.getElementById("crosshair");
@@ -1303,11 +1077,7 @@ async function requestLandscapeLock() {
 
 function syncRotateHint() {
   if (!rotateHintEl) return;
-  if (gameRunning && isTouchDevice() && isPortrait() && !dismissRotateHint) {
-    rotateHintEl.classList.remove("hidden");
-  } else {
-    rotateHintEl.classList.add("hidden");
-  }
+  rotateHintEl.classList.toggle("hidden", !(gameRunning && isTouchDevice() && isPortrait() && !dismissRotateHint));
 }
 
 function resetMobileInputs() {
@@ -1398,9 +1168,6 @@ function initMobileControls() {
   btnOpen?.addEventListener("touchend", () => { input["KeyF"] = false; });
 }
 
-// =====================================================================
-// ĐIỀU HƯỚNG MENU (2 NÚT PLAY / MONSTER 3D + KHÓA MÀN 2)
-// =====================================================================
 const menuScreen = document.getElementById("menu-screen");
 const endScreen = document.getElementById("end-screen");
 const hud = document.getElementById("hud");
@@ -1466,9 +1233,6 @@ document.querySelectorAll(".stage-card").forEach((card) => {
   });
 });
 
-// =====================================================================
-// MONSTER 3D PREVIEW (DÙNG MÔ HÌNH 3D SILHOUETTE hien.png)
-// =====================================================================
 function initMonsterPreview() {
   const wrap = document.getElementById("monster-3d-preview");
   if (!wrap) return;
@@ -1515,8 +1279,7 @@ function initMonsterPreview() {
   pScene.add(monsterObj);
 
   previewResizeFn = () => {
-    const w = wrap.clientWidth;
-    const h = wrap.clientHeight;
+    const w = wrap.clientWidth, h = wrap.clientHeight;
     if (!w || !h) return;
     pCam.aspect = w / h;
     pCam.updateProjectionMatrix();
@@ -1531,17 +1294,12 @@ function initMonsterPreview() {
   })();
 }
 
-// =====================================================================
-// KHỞI TẠO CẢNH GAME & PREVIEW INTRO
-// =====================================================================
 function initGameScene() {
-  buildMaze6Rooms();
-
   scene = new THREE.Scene();
   const isHospital = currentStage === 2;
-  const bgHex = isHospital ? 0x0c120e : 0x0b101b;
+  const bgHex = isHospital ? 0x0b110d : 0x0b101b;
   scene.background = new THREE.Color(bgHex);
-  scene.fog = new THREE.FogExp2(bgHex, isHospital ? 0.032 : 0.02);
+  scene.fog = new THREE.FogExp2(bgHex, isHospital ? 0.028 : 0.02);
 
   camera = new THREE.PerspectiveCamera(75, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 220);
   renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -1550,13 +1308,24 @@ function initGameScene() {
   container.innerHTML = "";
   container.appendChild(renderer.domElement);
 
-  scene.add(new THREE.AmbientLight(isHospital ? 0xd9e4d2 : 0xffffff, isHospital ? 0.55 : 0.68));
+  scene.add(new THREE.AmbientLight(isHospital ? 0xd9e4d2 : 0xffffff, isHospital ? 0.58 : 0.68));
   const dir = new THREE.DirectionalLight(isHospital ? 0xb7d1b0 : 0xf8fafc, isHospital ? 0.62 : 0.72);
   dir.position.set(30, 50, 30);
   scene.add(dir);
 
-  buildStylishRooms(scene);
-  populateFurniture6Rooms(scene);
+  if (isHospital) {
+    buildHospitalWing();
+  } else {
+    buildMaze6Rooms();
+    buildStylishRooms(scene);
+    populateFurniture6Rooms(scene);
+    for (const d of doors) {
+      const g = worldToGrid(d.x, d.z);
+      const room = getRoomAtGrid(g.r, g.c);
+      const theme = ROOM_THEMES[room.theme] || ROOM_THEMES.lobby;
+      scene.add(buildSealedDoorFrame(d, theme));
+    }
+  }
 
   for (const k of keys) {
     const holder = new THREE.Group();
@@ -1566,31 +1335,31 @@ function initGameScene() {
     k.holder = holder;
   }
 
-  for (const d of doors) {
-    const g = worldToGrid(d.x, d.z);
-    const room = getRoomAtGrid(g.r, g.c);
-    const theme = ROOM_THEMES[room.theme] || ROOM_THEMES.lobby;
-    scene.add(buildSealedDoorFrame(d, theme));
-  }
-
   monsterMesh = createMonster3DInstance(1.9, 3.0, 0.65);
   scene.add(monsterMesh);
 
   milkWaveMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(COLS * CELL, 1.0, ROWS * CELL),
+    new THREE.BoxGeometry(isHospital ? 40 : COLS * CELL, 1.0, isHospital ? 120 : ROWS * CELL),
     new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 })
   );
   milkWaveMesh.position.set(0, -5, 0);
   scene.add(milkWaveMesh);
 
-  const sp = gridToWorld(4, 2);
-  player.x = sp.x; player.z = sp.z; player.y = PLAYER_EYE_H; player.vy = 0; player.pitch = 0; player.yaw = 0;
-  player.hp = 100; player.keysCount = 0;
+  player.x = playerSpawn.x;
+  player.z = playerSpawn.z;
+  player.y = PLAYER_EYE_H;
+  player.vy = 0;
+  player.pitch = 0;
+  player.yaw = isHospital ? Math.PI : 0; // Nhìn dọc hành lang về phía +Z
+  player.hp = 100;
+  player.keysCount = 0;
 
-  const mp = gridToWorld(6, 6);
-  monster.x = mp.x; monster.z = mp.z; monster.y = 1.55;
-  monster.speed = isHospital ? 6.55 : 6.25;
-  monster.skillTimer = MILK_COOLDOWN; monster.milkActiveTimer = 0;
+  monster.x = monsterSpawn.x;
+  monster.z = monsterSpawn.z;
+  monster.y = 1.55;
+  monster.speed = isHospital ? 6.5 : 6.25;
+  monster.skillTimer = MILK_COOLDOWN;
+  monster.milkActiveTimer = 0;
 
   updateHud();
 }
@@ -1599,6 +1368,7 @@ function finishIntroPreview() {
   previewActive = false;
   previewOverlayEl?.classList.add("hidden");
   hud.classList.remove("hidden");
+  camera.rotation.order = "YXZ";
   if (!isTouchDevice()) requestGamePointerLock();
   syncCrosshair();
   showToast(currentStage === 2 ? "Bệnh Viện Bỏ Hoang — Lấy chìa khóa mở phòng cuối!" : "Màn 1 — Tìm chìa khóa tới Lối Thoát!");
@@ -1616,29 +1386,6 @@ function getPropHeightAt(x, z) {
   return h;
 }
 
-function isBlocked(x, z, footY = 0) {
-  const g = worldToGrid(x, z);
-  if (g.r < 0 || g.c < 0 || g.r >= ROWS || g.c >= COLS) return true;
-  if (grid[g.r][g.c] === 1) return true;
-  for (const d of doors) {
-    if (d.locked && Math.hypot(x - d.x, z - d.z) < 1.8) return true;
-  }
-  for (const p of propColliders) {
-    if (!p.blockWalk) continue;
-    if (x >= p.minX - 0.35 && x <= p.maxX + 0.35 && z >= p.minZ - 0.35 && z <= p.maxZ + 0.35) {
-      const elev = elevatedProps.find((e) => e.minX === p.minX && e.maxX === p.maxX && e.minZ === p.minZ && e.maxZ === p.maxZ);
-      if (elev && footY >= elev.topY - 0.28) continue;
-      return true;
-    }
-  }
-  return false;
-}
-
-function moveWithSlide(entity, dx, dz, footY = 0) {
-  if (!isBlocked(entity.x + dx, entity.z, footY)) entity.x += dx;
-  if (!isBlocked(entity.x, entity.z + dz, footY)) entity.z += dz;
-}
-
 function triggerMilkSkill() {
   milkAlert.classList.remove("hidden");
   milkAlert.style.animation = "none";
@@ -1647,33 +1394,46 @@ function triggerMilkSkill() {
   setTimeout(() => milkAlert.classList.add("hidden"), 1000);
   monster.milkActiveTimer = 5.0;
   monster.milkTickTimer = 0;
-  showToast("PHUN SỮA! Nhảy lên bàn/tủ/băng ca ngay!");
+  showToast("PHUN SỮA! Nhảy lên giường/băng ca/bàn ngay!");
 }
 
 function drawMinimap() {
   if (!minimapCtx || !minimapCanvas || !gameRunning || previewActive) return;
-  const w = minimapCanvas.width;
-  const h = minimapCanvas.height;
-  const cellW = w / COLS;
-  const cellH = h / ROWS;
-
+  const w = minimapCanvas.width, h = minimapCanvas.height;
   minimapCtx.clearRect(0, 0, w, h);
   minimapCtx.fillStyle = "#160a03";
   minimapCtx.fillRect(0, 0, w, h);
 
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      if (grid[r][c] === 0) {
-        minimapCtx.fillStyle = currentStage === 2 ? "rgba(132, 204, 22, 0.28)" : "rgba(253, 224, 71, 0.22)";
-        minimapCtx.fillRect(c * cellW, r * cellH, cellW + 0.3, cellH + 0.3);
+  let toMap;
+  if (currentStage === 2) {
+    toMap = (wx, wz) => ({
+      x: ((wz + 48) / 96) * w,
+      y: ((wx + 14) / 28) * h,
+    });
+    // Vẽ hành lang chính
+    minimapCtx.fillStyle = "rgba(132, 204, 22, 0.25)";
+    const c1 = toMap(-3.2, -48), c2 = toMap(3.2, 48);
+    minimapCtx.fillRect(c1.x, c1.y, c2.x - c1.x, c2.y - c1.y);
+    // Vẽ 6 phòng
+    for (const hr of HOSPITAL_ROOMS) {
+      const rx1 = hr.side > 0 ? 3.2 : -12.6;
+      const rx2 = hr.side > 0 ? 12.6 : -3.2;
+      const p1 = toMap(rx1, hr.zCenter - HOSP_ROOM_D / 2);
+      const p2 = toMap(rx2, hr.zCenter + HOSP_ROOM_D / 2);
+      minimapCtx.fillRect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y);
+    }
+  } else {
+    const cellW = w / COLS, cellH = h / ROWS;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (grid[r][c] === 0) {
+          minimapCtx.fillStyle = "rgba(253, 224, 71, 0.22)";
+          minimapCtx.fillRect(c * cellW, r * cellH, cellW + 0.3, cellH + 0.3);
+        }
       }
     }
+    toMap = (wx, wz) => ({ x: (wx / CELL + COLS / 2) * cellW, y: (wz / CELL + ROWS / 2) * cellH });
   }
-
-  const toMap = (wx, wz) => ({
-    x: (wx / CELL + COLS / 2) * cellW,
-    y: (wz / CELL + ROWS / 2) * cellH,
-  });
 
   for (const d of doors) {
     const p = toMap(d.x, d.z);
@@ -1703,15 +1463,18 @@ function drawMinimap() {
   minimapCtx.arc(mp.x, mp.y, 3.2, 0, Math.PI * 2);
   minimapCtx.fill();
 
+  // Mũi tên người chơi đồng bộ đúng hướng nhìn thực tế
   const pp = toMap(player.x, player.z);
+  const fwd = getForwardVector(player.yaw);
+  const mapAngle = currentStage === 2 ? Math.atan2(fwd.x, fwd.z) : Math.atan2(fwd.z, fwd.x);
   minimapCtx.save();
   minimapCtx.translate(pp.x, pp.y);
-  minimapCtx.rotate(-player.yaw);
+  minimapCtx.rotate(mapAngle);
   minimapCtx.fillStyle = "#38bdf8";
   minimapCtx.beginPath();
-  minimapCtx.moveTo(0, -4.5);
-  minimapCtx.lineTo(3.3, 3.5);
-  minimapCtx.lineTo(-3.3, 3.5);
+  minimapCtx.moveTo(4.5, 0);
+  minimapCtx.lineTo(-3.5, 3.2);
+  minimapCtx.lineTo(-3.5, -3.2);
   minimapCtx.closePath();
   minimapCtx.fill();
   minimapCtx.restore();
@@ -1721,11 +1484,9 @@ function updateHud() {
   const hp = Math.max(0, Math.min(100, player.hp));
   if (hpEl) hpEl.textContent = Math.ceil(hp);
   if (hpBarFill) hpBarFill.style.width = `${hp}%`;
-
   if (keysEl) keysEl.textContent = player.keysCount;
   const keySlot = document.getElementById("mc-key-slot");
   if (keySlot) keySlot.classList.toggle("has-key", player.keysCount > 0);
-
   drawMinimap();
 }
 
@@ -1750,7 +1511,6 @@ function endGame(won, msg) {
   if (title) title.textContent = won ? "WINNER" : "LOSER";
   document.getElementById("end-desc").textContent = msg;
 
-  // Mở khóa Màn 2 khi hoàn thành Màn 1
   if (won && currentStage === 1) {
     stage2Unlocked = true;
     try { localStorage.setItem(STORAGE_KEY_UNLOCK_S2, "1"); } catch (_) {}
@@ -1758,9 +1518,7 @@ function endGame(won, msg) {
   }
 
   const nextBtn = document.getElementById("btn-next-stage");
-  if (nextBtn) {
-    nextBtn.classList.toggle("hidden", !(won && currentStage === 1));
-  }
+  if (nextBtn) nextBtn.classList.toggle("hidden", !(won && currentStage === 1));
 }
 
 function update(dt) {
@@ -1776,43 +1534,35 @@ function update(dt) {
   }
   if (!gameRunning) return;
 
-  // ĐOẠN PREVIEW PHÒNG + QUÁI TRƯỚC KHI BẮT ĐẦU
   if (previewActive) {
     previewTimer += dt;
     const t = Math.min(1, previewTimer / PREVIEW_DURATION);
-
     monsterMesh.position.set(monster.x, monster.y, monster.z);
     monsterMesh.rotation.y += dt * 1.8;
 
     if (t < 0.55) {
       const k = t / 0.55;
       if (previewLabelEl) {
-        previewLabelEl.textContent =
-          currentStage === 2 ? "XEM TRƯỚC: DÃY LAN CAN BỆNH VIỆN..." : "XEM TRƯỚC: MÀN 1 TRƯỜNG HỌC...";
+        previewLabelEl.textContent = currentStage === 2 ? "XEM TRƯỚC: DÃY LAN CAN BỆNH VIỆN..." : "XEM TRƯỚC: MÀN 1 TRƯỜNG HỌC...";
       }
-      const angle = k * Math.PI * 0.85;
-      const roomCenter = gridToWorld(4, 10);
-      camera.position.set(
-        roomCenter.x + Math.cos(angle) * 20,
-        3.2,
-        roomCenter.z + Math.sin(angle) * 14
-      );
-      camera.lookAt(roomCenter.x, 1.5, roomCenter.z);
+      if (currentStage === 2) {
+        camera.position.set(0, 2.5, -38 + k * 56);
+        camera.lookAt(0, 1.5, -18 + k * 56);
+      } else {
+        const angle = k * Math.PI * 0.85;
+        const roomCenter = gridToWorld(4, 10);
+        camera.position.set(roomCenter.x + Math.cos(angle) * 20, 3.2, roomCenter.z + Math.sin(angle) * 14);
+        camera.lookAt(roomCenter.x, 1.5, roomCenter.z);
+      }
     } else {
       const k = (t - 0.55) / 0.45;
       if (previewLabelEl) previewLabelEl.textContent = "CẢNH BÁO: SIGMA HƯNG ĐÃ XUẤT HIỆN!";
       const orbit = k * Math.PI * 1.2;
-      camera.position.set(
-        monster.x + Math.sin(orbit) * 4.8,
-        2.1,
-        monster.z + Math.cos(orbit) * 4.8
-      );
+      camera.position.set(monster.x + Math.sin(orbit) * 4.8, 2.1, monster.z + Math.cos(orbit) * 4.8);
       camera.lookAt(monster.x, 1.65, monster.z);
     }
 
-    if (previewTimer >= PREVIEW_DURATION) {
-      finishIntroPreview();
-    }
+    if (previewTimer >= PREVIEW_DURATION) finishIntroPreview();
     return;
   }
 
@@ -1832,8 +1582,9 @@ function update(dt) {
   if (f || s) {
     const len = Math.hypot(f, s);
     f /= len; s /= len;
-    const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
-    moveWithSlide(player, (-sin * f + cos * s) * speed * dt, (-cos * f - sin * s) * speed * dt, currentFootY);
+    const fwd = getForwardVector(player.yaw);
+    const right = getRightVector(player.yaw);
+    moveWithSlide(player, (fwd.x * f + right.x * s) * speed * dt, (fwd.z * f + right.z * s) * speed * dt, currentFootY);
   }
 
   const eyeFloor = PLAYER_EYE_H + getPropHeightAt(player.x, player.z);
