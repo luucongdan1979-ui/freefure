@@ -27,14 +27,7 @@ body {
   height: 100%;
 }
 
-/* Xóa hoàn toàn phần HUD chữ cũ nếu còn sót */
-.hud-top,
-.mc-inventory,
-.bottom-hud {
-  display: none !important;
-}
-
-/* Menu & End screen */
+/* Menu & End screen phong cách gỗ/đồng viền sáng */
 .menu-screen {
   position: fixed;
   inset: 0;
@@ -43,81 +36,230 @@ body {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: radial-gradient(circle at top, rgba(14, 165, 233, 0.2), rgba(7, 13, 22, 0.95));
+  background: radial-gradient(circle at 50% 15%, rgba(245, 158, 11, 0.22), rgba(7, 13, 22, 0.96));
 }
 
-.menu-card {
-  width: min(520px, 100%);
+.ui-panel {
+  width: min(640px, 100%);
   padding: 24px;
-  border-radius: 18px;
-  background: rgba(15, 23, 42, 0.92);
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  border-radius: 20px;
+  background: linear-gradient(180deg, #3b2112 0%, #24130a 100%);
+  border: 3px solid #d97706;
+  box-shadow:
+    inset 0 0 0 2px #78350f,
+    0 24px 64px rgba(0, 0, 0, 0.8),
+    0 0 32px rgba(245, 158, 11, 0.25);
   text-align: center;
 }
 
-.menu-card h1 {
-  margin: 0;
-  font-size: 32px;
-  letter-spacing: 0.04em;
+.ui-ribbon {
+  display: inline-block;
+  padding: 8px 28px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #f59e0b, #b45309);
+  border: 2px solid #fde68a;
+  color: #fffbeb;
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-shadow: 0 3px 0 #451a03;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55);
 }
 
 .subtitle {
-  margin: 6px 0 16px;
-  color: #94a3b8;
+  margin: 10px 0 18px;
+  color: #fcd34d;
   font-size: 14px;
+  font-weight: 700;
 }
 
-.menu-tabs {
+.main-menu-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+.ui-btn {
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.ui-btn:active {
+  transform: translateY(3px);
+}
+
+.ui-btn-gold {
+  background: linear-gradient(180deg, #fbbf24, #d97706);
+  border: 2px solid #fef08a;
+  color: #2c1204;
+  box-shadow: 0 6px 0 #78350f, 0 12px 24px rgba(0, 0, 0, 0.5);
+}
+
+.ui-btn-wood {
+  background: linear-gradient(180deg, #9a3412, #5c1d09);
+  border: 2px solid #fdba74;
+  color: #ffedd5;
+  box-shadow: 0 6px 0 #2b0c03, 0 12px 24px rgba(0, 0, 0, 0.5);
+}
+
+.ui-btn-green {
+  background: linear-gradient(180deg, #4ade80, #15803d);
+  border: 2px solid #bbf7d0;
+  color: #052e16;
+  box-shadow: 0 6px 0 #14532d;
+}
+
+.ui-btn-dark {
+  background: linear-gradient(180deg, #475569, #1e293b);
+  border: 2px solid #94a3b8;
+  color: #f8fafc;
+  box-shadow: 0 6px 0 #0f172a;
+}
+
+.sub-panel {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 2px solid rgba(251, 191, 36, 0.3);
+}
+
+.stage-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
   margin-bottom: 14px;
 }
 
-.tab-btn {
-  padding: 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  background: #0f172a;
-  color: #cbd5e1;
-  font-weight: 700;
+.stage-card {
+  position: relative;
+  padding: 14px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #29170d, #180d07);
+  border: 2px solid #92400e;
+  color: #fef3c7;
   cursor: pointer;
+  text-align: left;
 }
 
-.tab-btn.active {
-  background: #0284c7;
-  border-color: #7dd3fc;
-  color: #ffffff;
+.stage-card.active {
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35), 0 10px 22px rgba(0, 0, 0, 0.5);
 }
 
-.tab-content {
-  display: none;
+.stage-card.locked {
+  opacity: 0.72;
+  border-color: #64748b;
 }
 
-.tab-content.active {
-  display: block;
+.stage-title {
+  font-size: 19px;
+  font-weight: 900;
+}
+
+.stage-sub {
+  font-size: 12px;
+  color: #cbd5e1;
+  margin-top: 3px;
+}
+
+.stage-badge {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.stage-badge.open {
+  background: #16a34a;
+  color: #ecfdf5;
+}
+
+.stage-badge.lock {
+  background: #991b1b;
+  color: #fee2e2;
+}
+
+.stage-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.preview-caption {
+  font-size: 14px;
+  font-weight: 900;
+  color: #fde68a;
+  margin-bottom: 10px;
+  letter-spacing: 0.05em;
+}
+
+.preview-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.preview-box {
+  background: #08101c;
+  border: 2px solid #b45309;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.preview-label {
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 900;
+  background: rgba(120, 53, 15, 0.55);
+  color: #fef3c7;
+}
+
+.preview-mount,
+.monster-preview {
+  width: 100%;
+  height: 220px;
 }
 
 .monster-preview {
-  width: 100%;
-  height: 240px;
+  background: #08101c;
+  border: 2px solid #d97706;
   border-radius: 12px;
-  background: #09101d;
-  border: 1px solid rgba(56, 189, 248, 0.25);
   margin-bottom: 12px;
 }
 
-.btn-primary {
-  width: 100%;
-  padding: 12px 16px;
-  border: 0;
+/* Banner WINNER / LOSER */
+.end-banner {
+  display: inline-block;
+  padding: 10px 36px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #0ea5e9, #22c55e);
-  color: #052e16;
-  font-size: 15px;
+  font-size: 32px;
   font-weight: 900;
-  cursor: pointer;
+  letter-spacing: 0.1em;
+  margin-bottom: 10px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
+}
+
+.banner-win {
+  background: linear-gradient(180deg, #ef4444, #991b1b);
+  border: 3px solid #fbbf24;
+  color: #fef08a;
+  text-shadow: 0 3px 0 #450a0a;
+}
+
+.banner-lose {
+  background: linear-gradient(180deg, #475569, #1e293b);
+  border: 3px solid #f87171;
+  color: #fecaca;
+  text-shadow: 0 3px 0 #0f172a;
 }
 
 /* HUD */
@@ -128,17 +270,25 @@ body {
   pointer-events: none;
 }
 
-/* Minimap góc phải trên cùng */
 .minimap-wrap {
   position: fixed;
   top: 12px;
   right: 12px;
   z-index: 26;
   padding: 5px;
-  background: rgba(7, 16, 24, 0.85);
-  border: 2px solid rgba(148, 163, 184, 0.45);
+  background: rgba(7, 16, 24, 0.88);
+  border: 2px solid #d97706;
   border-radius: 10px;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
+}
+
+.stage-hud-tag {
+  font-size: 11px;
+  font-weight: 900;
+  color: #fde68a;
+  text-align: center;
+  margin-bottom: 4px;
+  letter-spacing: 0.05em;
 }
 
 .minimap-wrap canvas {
@@ -146,45 +296,110 @@ body {
   border-radius: 6px;
 }
 
-/* Thanh máu cạnh dưới giữa màn hình (KHÔNG có inventory) */
+/* Thanh máu phong cách huy hiệu + thanh đồng */
 .hp-bar-wrap {
   position: fixed;
-  left: 50%;
-  bottom: 16px;
-  transform: translateX(-50%);
+  top: 12px !important;
+  left: 12px !important;
   z-index: 26;
-  width: 240px;
-  background: #181c22;
-  border: 2px solid #090c10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 245px;
+  background: linear-gradient(180deg, #3b2112, #1c0f08);
+  border: 2px solid #f59e0b;
+  border-radius: 10px;
+  padding: 6px 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65);
+}
+
+.hp-crest {
+  width: 30px;
+  height: 30px;
   border-radius: 8px;
-  padding: 5px 8px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+  background: linear-gradient(180deg, #ef4444, #991b1b);
+  border: 2px solid #fde68a;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.hp-bar-body {
+  flex: 1;
 }
 
 .hp-bar-label {
   font-size: 12px;
   font-weight: 900;
-  color: #fecaca;
-  margin-bottom: 4px;
+  color: #fef3c7;
+  margin-bottom: 3px;
   text-shadow: 1px 1px 0 #000;
 }
 
 .hp-bar-track {
   width: 100%;
   height: 12px;
-  background: #3f1518;
-  border-radius: 4px;
+  background: #2b0c0c;
+  border: 1px solid #78350f;
+  border-radius: 5px;
   overflow: hidden;
 }
 
 .hp-bar-fill {
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, #dc2626, #ef4444);
+  background: linear-gradient(90deg, #dc2626, #f97316, #ef4444);
   transition: width 0.15s ease;
 }
 
-/* Crosshair & Toast & Milk Alert */
+/* Ô chìa khóa viền vuông kiểu Inventory Minecraft */
+#mc-inventory {
+  position: fixed !important;
+  left: 50% !important;
+  bottom: 16px !important;
+  transform: translateX(-50%) !important;
+  z-index: 35 !important;
+  display: block !important;
+}
+
+.mc-slot {
+  position: relative;
+  width: 60px !important;
+  height: 60px !important;
+  background: #8b8b8b;
+  border-top: 4px solid #373737;
+  border-left: 4px solid #373737;
+  border-right: 4px solid #ffffff;
+  border-bottom: 4px solid #ffffff;
+  box-shadow: inset 0 0 0 2px #555555, 0 8px 18px rgba(0, 0, 0, 0.7);
+  display: grid;
+  place-items: center;
+}
+
+.mc-slot.has-key {
+  background: #a3883b;
+  box-shadow: inset 0 0 0 2px #fde047, 0 0 18px rgba(250, 204, 21, 0.65);
+}
+
+.mc-key-icon {
+  width: 34px;
+  height: 34px;
+  color: #fde047;
+  filter: drop-shadow(2px 2px 0 #1f1606);
+}
+
+.mc-count {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 2px 2px 0 #1f1f1f;
+}
+
 .crosshair {
   position: fixed;
   left: 50%;
@@ -223,14 +438,14 @@ body {
   transform: translateX(-50%);
   padding: 8px 16px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.92);
-  border: 1px solid rgba(56, 189, 248, 0.5);
+  background: rgba(28, 15, 8, 0.94);
+  border: 2px solid #f59e0b;
+  color: #fef3c7;
   font-size: 13px;
   font-weight: 700;
   z-index: 30;
 }
 
-/* Joystick trái */
 .joy-zone {
   position: fixed;
   left: 24px;
@@ -239,7 +454,7 @@ body {
   height: 118px;
   border-radius: 50%;
   background: rgba(15, 23, 42, 0.55);
-  border: 2px solid rgba(148, 163, 184, 0.45);
+  border: 2px solid rgba(251, 191, 36, 0.55);
   pointer-events: auto;
   touch-action: none;
   z-index: 25;
@@ -252,13 +467,12 @@ body {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: radial-gradient(circle at 30% 30%, #7dd3fc, #0284c7);
-  border: 2px solid #e0f2fe;
+  background: radial-gradient(circle at 30% 30%, #fde68a, #d97706);
+  border: 2px solid #fffbeb;
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
 
-/* Nút điện thoại hình tam giác góc dưới phải */
 .mobile-actions {
   position: fixed;
   right: 22px;
@@ -274,7 +488,7 @@ body {
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.45);
+  border: 2px solid rgba(255, 255, 255, 0.55);
   color: #ffffff;
   font-size: 12px;
   font-weight: 900;
@@ -294,22 +508,21 @@ body {
 .mobile-actions .act-sprint {
   left: 0;
   bottom: 0;
-  background: linear-gradient(145deg, #38bdf8, #0284c7);
+  background: linear-gradient(145deg, #fbbf24, #b45309);
+  color: #2c1204;
 }
 
 .mobile-actions .act-sprint.active {
-  background: linear-gradient(145deg, #7dd3fc, #2563eb);
-  box-shadow: 0 0 18px rgba(56, 189, 248, 0.75);
+  background: linear-gradient(145deg, #fef08a, #ea580c);
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.8);
 }
 
 .mobile-actions .act-open {
   right: 0;
   bottom: 0;
-  background: linear-gradient(145deg, #facc15, #ea580c);
-  color: #1c1917;
+  background: linear-gradient(145deg, #f97316, #991b1b);
 }
 
-/* Gợi ý xoay ngang */
 .rotate-hint {
   position: fixed;
   left: 50%;
@@ -322,8 +535,8 @@ body {
   gap: 8px;
   padding: 12px 16px;
   border-radius: 14px;
-  background: rgba(15, 23, 42, 0.94);
-  border: 1px solid #38bdf8;
+  background: rgba(28, 15, 8, 0.96);
+  border: 2px solid #f59e0b;
   font-size: 13px;
   font-weight: 700;
 }
@@ -336,44 +549,13 @@ body {
 .rotate-actions button {
   padding: 6px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  background: #1e293b;
-  color: #f8fafc;
+  border: 1px solid #fbbf24;
+  background: #3b2112;
+  color: #fef3c7;
   font-weight: 700;
   cursor: pointer;
 }
 
-/* Tối ưu điện thoại ngang */
-@media (hover: none) and (pointer: coarse) {
-  .hp-bar-wrap {
-    width: 170px;
-    bottom: 12px;
-    padding: 4px 6px;
-  }
-
-  .minimap-wrap {
-    transform: scale(0.82);
-    transform-origin: top right;
-  }
-}
-/* Ép bố cục HUD đúng theo ảnh DevTools */
-#hud .hp-bar-wrap {
-  top: 12px !important;
-  left: 12px !important;
-  bottom: auto !important;
-  transform: none !important;
-}
-
-#hud .mc-inventory {
-  display: block !important;
-  left: 50% !important;
-  bottom: 16px !important;
-  transform: translateX(-50%) !important;
-  opacity: 1 !important;
-  visibility: visible !important;
-}
-
-/* Máy tính: ẩn hẳn nút điện thoại */
 @media (hover: hover) and (pointer: fine) {
   #hud .mobile-only,
   #hud #joy-zone,
@@ -382,31 +564,20 @@ body {
   }
 }
 
-/* Điện thoại / giả lập cảm ứng: hiện nút điện thoại */
 @media (hover: none) and (pointer: coarse) {
   #hud .mobile-only,
   #hud #joy-zone,
   #hud .mobile-actions {
     display: block !important;
   }
-}
-#hud #mc-inventory {
-  position: fixed !important;
-  left: 50% !important;
-  bottom: 16px !important;
-  top: auto !important;
-  right: auto !important;
-  transform: translateX(-50%) scale(1) !important;
-  width: auto !important;
-  height: auto !important;
-  padding: 4px !important;
-  overflow: visible !important;
-  z-index: 35 !important;
-}
 
-#hud #mc-key-slot {
-  width: 58px !important;
-  height: 58px !important;
-  transform: none !important;
-  overflow: visible !important;
+  .hp-bar-wrap {
+    width: 185px;
+    padding: 4px 6px;
+  }
+
+  .minimap-wrap {
+    transform: scale(0.82);
+    transform-origin: top right;
+  }
 }
