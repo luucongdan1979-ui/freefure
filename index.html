@@ -11,52 +11,37 @@
   <div id="game-container"></div>
 
   <div id="menu-screen" class="menu-screen">
-    <div class="menu-card rivet-panel">
+    <div class="menu-card">
       <h1>SIGMA HƯNG</h1>
-      <p class="subtitle">Màn 1 Mê Cung 6 Phòng & Màn 2 Bệnh Viện Bỏ Hoang</p>
+      <p class="subtitle">Chọn Màn Chơi • Màn 1 Mê Cung 6 Phòng & Màn 2 Bệnh Viện Bỏ Hoang</p>
 
-      <!-- Menu chính 2 mục: PLAY và MONSTER -->
-      <div class="menu-tabs main-two-tabs">
-        <button type="button" class="tab-btn rivet-btn active" data-tab="play">PLAY</button>
-        <button type="button" class="tab-btn rivet-btn" data-tab="monster">MONSTER</button>
+      <div class="stage-picker">
+        <button type="button" class="stage-btn active" data-stage="1">Màn 1: Trường Học</button>
+        <button type="button" class="stage-btn" data-stage="2">Màn 2: Bệnh Viện Bỏ Hoang</button>
+      </div>
+
+      <div class="menu-tabs">
+        <button type="button" class="tab-btn active" data-tab="play">Chơi</button>
+        <button type="button" class="tab-btn" data-tab="monster">Quái 3D</button>
       </div>
 
       <div id="tab-play" class="tab-content active">
-        <div class="stage-picker">
-          <button type="button" class="stage-btn rivet-btn active" data-stage="1">MÀN 1</button>
-          <button type="button" class="stage-btn rivet-btn" data-stage="2">MÀN 2</button>
-        </div>
-
         <p id="stage-desc">Tìm chìa khóa mở cửa, né làn sóng sữa bằng cách nhảy lên bàn/tủ/bậc và đi tới Lối Thoát.</p>
-
-        <div class="room-preview-box">
-          <div class="preview-label" id="room-preview-label">Preview Căn Phòng Màn 1 + Quái</div>
-          <div id="stage-room-preview" class="stage-preview"></div>
-        </div>
-
-        <button type="button" id="btn-play" class="btn-primary rivet-btn">Bắt Đầu Màn 1</button>
+        <button type="button" id="btn-play" class="btn-primary">Bắt Đầu Màn 1</button>
       </div>
 
       <div id="tab-monster" class="tab-content">
-        <div class="preview-label">Quái Vật hien.png (3D Đục Theo Ảnh)</div>
         <div id="monster-3d-preview" class="monster-preview"></div>
       </div>
     </div>
   </div>
 
-  <!-- Đoạn preview căn phòng + quái vật ngay trước khi điều khiển -->
-  <div id="intro-preview-overlay" class="intro-preview-overlay hidden">
-    <div class="intro-preview-card rivet-panel">
-      <div id="intro-preview-title" class="intro-preview-title">Đang xem trước căn phòng...</div>
-      <div id="intro-preview-canvas-wrap" class="intro-preview-canvas-wrap"></div>
-      <button type="button" id="btn-skip-intro" class="btn-primary rivet-btn">Vào Chơi Ngay</button>
-    </div>
-  </div>
+  <!-- Lớp che màn hình khi Quái Phương Tiểu Cường (Màn 2) dùng chiêu phun cứt (4s) -->
+  <div id="poop-overlay" class="poop-overlay hidden" aria-hidden="true"></div>
 
   <div id="hud" class="hidden">
-    <!-- Đã bỏ minimap theo yêu cầu, thêm nút âm thanh kiểu đinh tán -->
-    <div class="hud-audio-wrap">
-      <button type="button" id="btn-audio-toggle" class="rivet-square-btn" aria-label="Bật hoặc tắt âm thanh" title="Âm thanh: BẬT">🔊</button>
+    <div id="minimap-wrap" class="minimap-wrap">
+      <canvas id="minimap-canvas" width="180" height="120"></canvas>
     </div>
 
     <div class="hp-bar-wrap" aria-label="Thanh máu">
@@ -96,18 +81,18 @@
   <div id="rotate-hint" class="rotate-hint hidden">
     <span>Xoay ngang điện thoại để chơi rõ hơn</span>
     <div class="rotate-actions">
-      <button type="button" id="btn-try-landscape" class="rivet-btn">Xoay ngang</button>
-      <button type="button" id="btn-dismiss-rotate" class="rivet-btn">Bỏ qua</button>
+      <button type="button" id="btn-try-landscape">Xoay ngang</button>
+      <button type="button" id="btn-dismiss-rotate">Bỏ qua</button>
     </div>
   </div>
 
   <div id="end-screen" class="menu-screen hidden">
-    <div class="menu-card rivet-panel">
+    <div class="menu-card">
       <h2 id="end-title">Kết thúc</h2>
       <p id="end-desc"></p>
       <div class="end-actions">
-        <button type="button" id="btn-next-stage" class="btn-primary rivet-btn hidden">Sang Màn 2: Bệnh Viện</button>
-        <button type="button" id="btn-back-menu" class="btn-primary rivet-btn">Về Menu</button>
+        <button type="button" id="btn-next-stage" class="btn-primary hidden">Sang Màn 2: Bệnh Viện</button>
+        <button type="button" id="btn-back-menu" class="btn-primary">Về Menu</button>
       </div>
     </div>
   </div>
