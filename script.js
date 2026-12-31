@@ -1,15 +1,11 @@
 // =====================================================================
-// SIGMA HƯNG - 1 MÀN MÊ CUNG 6 PHÒNG (NO-GLB + SEALED DOORS + 10S MILK + POINTER LOCK)
+// SIGMA HƯNG - 1 MÀN MÊ CUNG 6 PHÒNG (NO-GLB + SEALED DOORS + 3D KEY + MC SLOT)
 // =====================================================================
 
 const CELL = 4.8;
 const WALL_H = 4.2;
 const PLAYER_EYE_H = 1.65;
-const MODEL_DIR = "models/";
-
-// Giữ tắt để không báo 404 khi chưa có file GLB trên host
-const USE_GLB_MODELS = false;
-const AVAILABLE_GLB = new Set([]);
+const MILK_COOLDOWN = 10.0;
 
 const ROOM_THEMES = {
   lobby:     { floor: 0x3b4656, wall: 0x5c6b80, trim: 0x1e293b, light: 0xfff3dc, accent: 0x38bdf8, ceiling: 0x1b2330 },
@@ -33,7 +29,6 @@ const ROOM_R = 8;
 const ROOM_C = 8;
 const ROWS = ROOM_R * 2;
 const COLS = ROOM_C * 3;
-const MILK_COOLDOWN = 10.0;
 
 const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(1));
 const elevatedProps = [];
@@ -42,6 +37,37 @@ const keys = [];
 const doors = [];
 const animatedMeshes = [];
 let exitPos = null;
+
+function makeKey3D() {
+  const g = new THREE.Group();
+  const gold = new THREE.MeshStandardMaterial({
+    color: 0xfacc15,
+    emissive: 0x854d0e,
+    emissiveIntensity: 0.45,
+    metalness: 0.88,
+    roughness: 0.22,
+  });
+
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.055, 12, 24), gold);
+  bow.position.set(-0.28, 0, 0);
+  g.add(bow);
+
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.56, 12), gold);
+  shaft.rotation.z = Math.PI / 2;
+  shaft.position.set(0.18, 0, 0);
+  g.add(shaft);
+
+  const tooth1 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.17, 0.06), gold);
+  tooth1.position.set(0.32, -0.1, 0);
+  g.add(tooth1);
+
+  const tooth2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.06), gold);
+  tooth2.position.set(0.43, -0.12, 0);
+  g.add(tooth2);
+
+  g.rotation.z = 0.25;
+  return g;
+}
 
 function makeTileTexture(baseHex, lineHex, accentHex) {
   const canvas = document.createElement("canvas");
@@ -167,16 +193,12 @@ function makeDetailedProp(type) {
   } else if (type === "banco") {
     addPart(2.3, 0.12, 1.08, wood, 0, 1.08, 0);
     addPart(2.34, 0.05, 1.12, darkWood, 0, 1.15, 0);
-    [[-1.02, -0.45], [1.02, -0.45], [-1.02, 0.45], [1.02, 0.45]].forEach(([x, z]) => {
-      addPart(0.1, 1.06, 0.1, metal, x, 0.53, z);
-    });
+    [[-1.02, -0.45], [1.02, -0.45], [-1.02, 0.45], [1.02, 0.45]].forEach(([x, z]) => addPart(0.1, 1.06, 0.1, metal, x, 0.53, z));
     addPart(0.85, 0.08, 0.55, new THREE.MeshStandardMaterial({ color: 0xf8fafc }), -0.45, 1.21, 0);
   } else if (type === "gheco") {
     addPart(0.76, 0.1, 0.72, darkWood, 0, 0.56, 0);
     addPart(0.76, 0.58, 0.1, darkWood, 0, 0.88, -0.32);
-    [[-0.31, -0.28], [0.31, -0.28], [-0.31, 0.28], [0.31, 0.28]].forEach(([x, z]) => {
-      addPart(0.08, 0.54, 0.08, metal, x, 0.27, z);
-    });
+    [[-0.31, -0.28], [0.31, -0.28], [-0.31, 0.28], [0.31, 0.28]].forEach(([x, z]) => addPart(0.08, 0.54, 0.08, metal, x, 0.27, z));
   } else if (type === "banghehs") {
     addPart(1.9, 0.1, 0.78, wood, 0, 0.98, -0.25);
     addPart(1.9, 0.1, 0.64, wood, 0, 0.55, 0.42);
@@ -184,9 +206,7 @@ function makeDetailedProp(type) {
     [[-0.84, 0.42], [0.84, 0.42]].forEach(([x, z]) => addPart(0.08, 0.52, 0.56, metal, x, 0.26, z));
   } else if (type === "banghemaytinh") {
     addPart(2.2, 0.12, 0.98, wood, 0, 1.1, -0.15);
-    [[-1.0, -0.54], [1.0, -0.54], [-1.0, 0.24], [1.0, 0.24]].forEach(([x, z]) => {
-      addPart(0.1, 1.06, 0.1, metal, x, 0.53, z);
-    });
+    [[-1.0, -0.54], [1.0, -0.54], [-1.0, 0.24], [1.0, 0.24]].forEach(([x, z]) => addPart(0.1, 1.06, 0.1, metal, x, 0.53, z));
     addPart(0.88, 0.52, 0.07, darkMetal, 0, 1.44, -0.38);
     addPart(0.79, 0.44, 0.03, screenMat, 0, 1.44, -0.34);
     addPart(0.56, 0.03, 0.2, darkMetal, 0, 1.18, -0.05);
@@ -225,16 +245,12 @@ function makeDetailedProp(type) {
     });
   } else if (type === "banthuvien") {
     addPart(2.65, 0.14, 1.28, wood, 0, 1.1, 0);
-    [[-1.18, -0.52], [1.18, -0.52], [-1.18, 0.52], [1.18, 0.52]].forEach(([x, z]) => {
-      addPart(0.14, 1.06, 0.14, darkWood, x, 0.53, z);
-    });
+    [[-1.18, -0.52], [1.18, -0.52], [-1.18, 0.52], [1.18, 0.52]].forEach(([x, z]) => addPart(0.14, 1.06, 0.14, darkWood, x, 0.53, z));
     addPart(0.55, 0.09, 0.42, new THREE.MeshStandardMaterial({ color: 0x3b82f6 }), -0.75, 1.21, 0.1);
   } else if (type === "ghebac") {
     addPart(1.06, 0.12, 0.96, metal, 0, 0.86, 0);
     addPart(1.06, 0.1, 0.96, metal, 0, 0.45, 0.15);
-    [[-0.46, -0.38], [0.46, -0.38], [-0.46, 0.38], [0.46, 0.38]].forEach(([x, z]) => {
-      addPart(0.09, 0.86, 0.09, metal, x, 0.43, z);
-    });
+    [[-0.46, -0.38], [0.46, -0.38], [-0.46, 0.38], [0.46, 0.38]].forEach(([x, z]) => addPart(0.09, 0.86, 0.09, metal, x, 0.43, z));
   } else if (type === "den") {
     addPart(1.9, 0.1, 0.62, metal, 0, WALL_H - 0.1, 0);
     addPart(1.74, 0.08, 0.46, new THREE.MeshBasicMaterial({ color: 0xf8fafc }), 0, WALL_H - 0.18, 0);
@@ -252,9 +268,7 @@ function makeDetailedProp(type) {
     [0.5, 1.0, 1.5].forEach((y) => addPart(0.96, 0.07, 0.14, warn, 0, y, -0.12));
   } else if (type === "kesat") {
     [0.12, 0.72, 1.32, 1.92, 2.42].forEach((y) => addPart(2.38, 0.08, 0.98, metal, 0, y, 0));
-    [[-1.14, -0.44], [1.14, -0.44], [-1.14, 0.44], [1.14, 0.44]].forEach(([x, z]) => {
-      addPart(0.09, 2.46, 0.09, darkMetal, x, 1.23, z);
-    });
+    [[-1.14, -0.44], [1.14, -0.44], [-1.14, 0.44], [1.14, 0.44]].forEach(([x, z]) => addPart(0.09, 2.46, 0.09, darkMetal, x, 1.23, z));
     addPart(0.65, 0.42, 0.52, new THREE.MeshStandardMaterial({ color: 0x0284c7 }), -0.65, 0.96, 0);
   } else if (type === "xeday") {
     addPart(1.02, 0.1, 0.92, metal, 0, 0.26, 0);
@@ -333,7 +347,7 @@ function makeDetailedProp(type) {
   return g;
 }
 
-function addProp(scene, fileName, type, x, z, { w = 1.6, d = 1.0, rotY = 0, standable = false, standY = 1.15, blockWalk = true }) {
+function addProp(scene, _fileName, type, x, z, { w = 1.6, d = 1.0, rotY = 0, standable = false, standY = 1.15, blockWalk = true }) {
   const holder = new THREE.Group();
   scene.add(holder);
 
@@ -351,17 +365,11 @@ function addProp(scene, fileName, type, x, z, { w = 1.6, d = 1.0, rotY = 0, stan
 }
 
 function gridToWorld(r, c) {
-  return {
-    x: (c - COLS / 2 + 0.5) * CELL,
-    z: (r - ROWS / 2 + 0.5) * CELL,
-  };
+  return { x: (c - COLS / 2 + 0.5) * CELL, z: (r - ROWS / 2 + 0.5) * CELL };
 }
 
 function worldToGrid(x, z) {
-  return {
-    c: Math.floor(x / CELL + COLS / 2),
-    r: Math.floor(z / CELL + ROWS / 2),
-  };
+  return { c: Math.floor(x / CELL + COLS / 2), r: Math.floor(z / CELL + ROWS / 2) };
 }
 
 function getRoomAtGrid(r, c) {
@@ -441,10 +449,9 @@ function buildStylishRooms(scene) {
     const theme = ROOM_THEMES[room.theme] || ROOM_THEMES.lobby;
     const center = gridToWorld(room.gr * ROOM_R + ROOM_R / 2 - 0.5, room.gc * ROOM_C + ROOM_C / 2 - 0.5);
 
-    const floorTex = makeTileTexture(theme.floor, theme.trim, theme.accent);
     const floorMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(roomW, roomD),
-      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.76 })
+      new THREE.MeshStandardMaterial({ map: makeTileTexture(theme.floor, theme.trim, theme.accent), roughness: 0.76 })
     );
     floorMesh.rotation.x = -Math.PI / 2;
     floorMesh.position.set(center.x, 0.01, center.z);
@@ -491,31 +498,19 @@ function buildStylishRooms(scene) {
       const theme = ROOM_THEMES[room.theme] || ROOM_THEMES.lobby;
       const pos = gridToWorld(r, c);
 
-      const w = new THREE.Mesh(
-        wallGeo,
-        new THREE.MeshStandardMaterial({ color: theme.wall, roughness: 0.82 })
-      );
+      const w = new THREE.Mesh(wallGeo, new THREE.MeshStandardMaterial({ color: theme.wall, roughness: 0.82 }));
       w.position.set(pos.x, WALL_H / 2, pos.z);
       scene.add(w);
 
-      const baseTrim = new THREE.Mesh(
-        baseTrimGeo,
-        new THREE.MeshStandardMaterial({ color: theme.trim, roughness: 0.62 })
-      );
+      const baseTrim = new THREE.Mesh(baseTrimGeo, new THREE.MeshStandardMaterial({ color: theme.trim, roughness: 0.62 }));
       baseTrim.position.set(pos.x, 0.16, pos.z);
       scene.add(baseTrim);
 
-      const midBand = new THREE.Mesh(
-        midBandGeo,
-        new THREE.MeshStandardMaterial({ color: theme.accent, roughness: 0.5 })
-      );
+      const midBand = new THREE.Mesh(midBandGeo, new THREE.MeshStandardMaterial({ color: theme.accent, roughness: 0.5 }));
       midBand.position.set(pos.x, 1.15, pos.z);
       scene.add(midBand);
 
-      const crown = new THREE.Mesh(
-        crownGeo,
-        new THREE.MeshStandardMaterial({ color: theme.trim, roughness: 0.65 })
-      );
+      const crown = new THREE.Mesh(crownGeo, new THREE.MeshStandardMaterial({ color: theme.trim, roughness: 0.65 }));
       crown.position.set(pos.x, WALL_H - 0.1, pos.z);
       scene.add(crown);
     }
@@ -600,13 +595,14 @@ function populateFurniture6Rooms(scene) {
       addProp(scene, "xeday.glb", "xeday", pD.x, pD.z, { w: 1.2, d: 1.0, blockWalk: false });
       addProp(scene, "dochuachay.glb", "dochuachay", center.x + 1.7, center.z, { w: 1.2, d: 0.6, blockWalk: false });
     } else if (room.theme === "exit") {
-      addProp(scene, "bien.glb", "bien", exitPos.x, exitPos.z, { w: 2.25, d: 0.4, blockWalk: false });
-      addProp(scene, "denthothat.glb", "denthothat", exitPos.x, exitPos.z - 1.4, { w: 1.6, d: 0.3, blockWalk: false });
-      addProp(scene, "canhbao.glb", "canhbao", pA.x, pA.z, { w: 0.8, d: 0.8, blockWalk: false });
-      addProp(scene, "hangrao.glb", "hangrao", pB.x, pB.z, { w: 2.25, d: 0.5 });
-      addProp(scene, "cotden.glb", "cotden", pD.x, pD.z, { w: 0.6, d: 0.6 });
-      addProp(scene, "dochuachay.glb", "dochuachay", pC.x, pC.z, { w: 1.2, d: 0.6, blockWalk: false });
-      addProp(scene, "xeday.glb", "xeday", pD.x - 1.3, pD.z, { w: 1.2, d: 1.0, blockWalk: false });
+      addProp(scene, "bien.glb", "bien", exitPos.x, exitPos.z - 0.85, { w: 2.25, d: 0.4, blockWalk: false });
+      addProp(scene, "denthothat.glb", "denthothat", exitPos.x, exitPos.z + 1.35, { w: 1.6, d: 0.3, blockWalk: false });
+      addProp(scene, "cotden.glb", "cotden", exitPos.x - 1.85, exitPos.z - 0.35, { w: 0.6, d: 0.6 });
+      addProp(scene, "cotden.glb", "cotden", exitPos.x + 1.85, exitPos.z - 0.35, { w: 0.6, d: 0.6 });
+      addProp(scene, "dochuachay.glb", "dochuachay", exitPos.x - 1.85, exitPos.z + 0.95, { w: 1.2, d: 0.6, blockWalk: false });
+      addProp(scene, "hangrao.glb", "hangrao", pA.x, pA.z + 0.6, { w: 2.25, d: 0.5 });
+      addProp(scene, "canhbao.glb", "canhbao", pA.x + 1.35, pA.z - 0.4, { w: 0.8, d: 0.8, blockWalk: false });
+      addProp(scene, "xeday.glb", "xeday", pD.x, pD.z - 0.5, { w: 1.2, d: 1.0, blockWalk: false });
     }
   }
 }
@@ -726,9 +722,7 @@ function buildSealedDoorFrame(d, theme) {
 function applyDoorVisualState(d) {
   if (!d.pivot) return;
   d.pivot.rotation.y = d.locked ? 0 : Math.PI * 0.52;
-  if (d.statusMat) {
-    d.statusMat.color.setHex(d.locked ? 0xef4444 : 0x22c55e);
-  }
+  if (d.statusMat) d.statusMat.color.setHex(d.locked ? 0xef4444 : 0x22c55e);
 }
 
 // =====================================================================
@@ -764,14 +758,8 @@ let isDragging = false;
 let prevX = 0;
 
 const touchState = {
-  moveX: 0,
-  moveY: 0,
-  sprintToggle: false,
-  openPulse: 0,
-  joyId: null,
-  lookId: null,
-  lastLookX: 0,
-  lastLookY: 0,
+  moveX: 0, moveY: 0, sprintToggle: false, openPulse: 0,
+  joyId: null, lookId: null, lastLookX: 0, lastLookY: 0,
 };
 
 const rotateHintEl = document.getElementById("rotate-hint");
@@ -792,16 +780,12 @@ function isPointerLockSupported() {
 
 function requestGamePointerLock() {
   if (!gameRunning || !isPointerLockSupported()) return;
-  try {
-    canvasEl().requestPointerLock();
-  } catch (_) {}
+  try { canvasEl().requestPointerLock(); } catch (_) {}
 }
 
 function releaseGamePointerLock() {
   try {
-    if (document.pointerLockElement && document.exitPointerLock) {
-      document.exitPointerLock();
-    }
+    if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
   } catch (_) {}
 }
 
@@ -842,13 +826,8 @@ function syncRotateHint() {
 }
 
 function resetMobileInputs() {
-  touchState.moveX = 0;
-  touchState.moveY = 0;
-  touchState.joyId = null;
-  touchState.lookId = null;
-  touchState.openPulse = 0;
-  input["Space"] = false;
-  input["KeyF"] = false;
+  touchState.moveX = 0; touchState.moveY = 0; touchState.joyId = null; touchState.lookId = null; touchState.openPulse = 0;
+  input["Space"] = false; input["KeyF"] = false;
   const knob = document.getElementById("joy-knob");
   if (knob) knob.style.transform = "translate(-50%, -50%)";
 }
@@ -863,19 +842,14 @@ function initMobileControls() {
 
   const maxR = 36;
   const isUiControl = (target) =>
-    Boolean(target && target.closest("#joy-zone, .mobile-actions, .hud-top, .toast, #rotate-hint"));
+    Boolean(target && target.closest("#joy-zone, .mobile-actions, .hud-top, .toast, #rotate-hint, #mc-inventory"));
 
   const updateJoystick = (touch) => {
     const rect = joyZone.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    let dx = touch.clientX - cx;
-    let dy = touch.clientY - cy;
+    let dx = touch.clientX - (rect.left + rect.width / 2);
+    let dy = touch.clientY - (rect.top + rect.height / 2);
     const dist = Math.hypot(dx, dy);
-    if (dist > maxR) {
-      dx = (dx / dist) * maxR;
-      dy = (dy / dist) * maxR;
-    }
+    if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
     joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
     touchState.moveX = dx / maxR;
     touchState.moveY = dy / maxR;
@@ -897,11 +871,8 @@ function initMobileControls() {
   }, { passive: false });
 
   const endJoy = (e) => {
-    const ended = Array.from(e.changedTouches).some((x) => x.identifier === touchState.joyId);
-    if (!ended) return;
-    touchState.joyId = null;
-    touchState.moveX = 0;
-    touchState.moveY = 0;
+    if (!Array.from(e.changedTouches).some((x) => x.identifier === touchState.joyId)) return;
+    touchState.joyId = null; touchState.moveX = 0; touchState.moveY = 0;
     joyKnob.style.transform = "translate(-50%, -50%)";
   };
   joyZone.addEventListener("touchend", endJoy);
@@ -910,11 +881,8 @@ function initMobileControls() {
   window.addEventListener("touchstart", (e) => {
     if (!gameRunning || touchState.lookId !== null) return;
     for (const t of Array.from(e.changedTouches)) {
-      if (t.identifier === touchState.joyId) continue;
-      if (isUiControl(t.target)) continue;
-      touchState.lookId = t.identifier;
-      touchState.lastLookX = t.clientX;
-      touchState.lastLookY = t.clientY;
+      if (t.identifier === touchState.joyId || isUiControl(t.target)) continue;
+      touchState.lookId = t.identifier; touchState.lastLookX = t.clientX; touchState.lastLookY = t.clientY;
       break;
     }
   }, { passive: true });
@@ -923,18 +891,13 @@ function initMobileControls() {
     if (!gameRunning || touchState.lookId === null) return;
     const t = Array.from(e.changedTouches).find((x) => x.identifier === touchState.lookId);
     if (!t) return;
-    const dx = t.clientX - touchState.lastLookX;
-    const dy = t.clientY - touchState.lastLookY;
-    touchState.lastLookX = t.clientX;
-    touchState.lastLookY = t.clientY;
-
-    player.yaw -= dx * 0.008;
-    player.pitch = Math.max(-1.05, Math.min(1.05, player.pitch - dy * 0.006));
+    player.yaw -= (t.clientX - touchState.lastLookX) * 0.008;
+    player.pitch = Math.max(-1.05, Math.min(1.05, player.pitch - (t.clientY - touchState.lastLookY) * 0.006));
+    touchState.lastLookX = t.clientX; touchState.lastLookY = t.clientY;
   }, { passive: true });
 
   const endLook = (e) => {
-    const ended = Array.from(e.changedTouches).some((x) => x.identifier === touchState.lookId);
-    if (ended) touchState.lookId = null;
+    if (Array.from(e.changedTouches).some((x) => x.identifier === touchState.lookId)) touchState.lookId = null;
   };
   window.addEventListener("touchend", endLook);
   window.addEventListener("touchcancel", endLook);
@@ -943,19 +906,10 @@ function initMobileControls() {
     touchState.sprintToggle = !touchState.sprintToggle;
     btnSprint.classList.toggle("active", touchState.sprintToggle);
   });
-
-  btnJump?.addEventListener("touchstart", (e) => {
-    e.preventDefault();
-    input["Space"] = true;
-  }, { passive: false });
+  btnJump?.addEventListener("touchstart", (e) => { e.preventDefault(); input["Space"] = true; }, { passive: false });
   btnJump?.addEventListener("touchend", () => { input["Space"] = false; });
   btnJump?.addEventListener("touchcancel", () => { input["Space"] = false; });
-
-  btnOpen?.addEventListener("touchstart", (e) => {
-    e.preventDefault();
-    touchState.openPulse = 0.35;
-    input["KeyF"] = true;
-  }, { passive: false });
+  btnOpen?.addEventListener("touchstart", (e) => { e.preventDefault(); touchState.openPulse = 0.35; input["KeyF"] = true; }, { passive: false });
   btnOpen?.addEventListener("touchend", () => { input["KeyF"] = false; });
 }
 
@@ -966,7 +920,6 @@ const milkAlert = document.getElementById("milk-alert");
 const milkStatusEl = document.getElementById("milk-status");
 const hpEl = document.getElementById("hp-val");
 const keysEl = document.getElementById("keys-val");
-const keysTotalEl = document.getElementById("keys-total");
 const roomNameEl = document.getElementById("room-name");
 const roomIndexEl = document.getElementById("room-index");
 const toastEl = document.getElementById("toast");
@@ -984,9 +937,7 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
     document.querySelectorAll(".tab-content").forEach((c) => c.classList.remove("active"));
     btn.classList.add("active");
     document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
-    if (btn.dataset.tab === "monster" && previewResizeFn) {
-      setTimeout(previewResizeFn, 30);
-    }
+    if (btn.dataset.tab === "monster" && previewResizeFn) setTimeout(previewResizeFn, 30);
   });
 });
 
@@ -1031,10 +982,17 @@ function initMonsterPreview() {
   ring.position.y = -1.28;
   pScene.add(ring);
 
-  const geo = new THREE.BoxGeometry(1.75, 2.55, 0.85);
-  const sideMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.3 });
-  const faceMat = new THREE.MeshStandardMaterial({ map: hienTex, roughness: 0.45 });
-  const slab = new THREE.Mesh(geo, [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat]);
+  const slab = new THREE.Mesh(
+    new THREE.BoxGeometry(1.75, 2.55, 0.85),
+    [
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.3 }),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.3 }),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.3 }),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.3 }),
+      new THREE.MeshStandardMaterial({ map: hienTex, roughness: 0.45 }),
+      new THREE.MeshStandardMaterial({ map: hienTex, roughness: 0.45 }),
+    ]
+  );
   pScene.add(slab);
 
   previewResizeFn = () => {
@@ -1079,12 +1037,8 @@ function initGameScene() {
   for (const k of keys) {
     const holder = new THREE.Group();
     holder.position.set(k.x, 1.25, k.z);
+    holder.add(makeKey3D());
     scene.add(holder);
-    const m = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.45),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e })
-    );
-    holder.add(m);
     k.holder = holder;
   }
 
@@ -1095,10 +1049,17 @@ function initGameScene() {
     scene.add(buildSealedDoorFrame(d, theme));
   }
 
-  const mGeo = new THREE.BoxGeometry(1.85, 3.1, 0.95);
-  const mSide = new THREE.MeshStandardMaterial({ color: 0x111827 });
-  const mFace = new THREE.MeshStandardMaterial({ map: hienTex });
-  monsterMesh = new THREE.Mesh(mGeo, [mSide, mSide, mSide, mSide, mFace, mFace]);
+  monsterMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(1.85, 3.1, 0.95),
+    [
+      new THREE.MeshStandardMaterial({ color: 0x111827 }),
+      new THREE.MeshStandardMaterial({ color: 0x111827 }),
+      new THREE.MeshStandardMaterial({ color: 0x111827 }),
+      new THREE.MeshStandardMaterial({ color: 0x111827 }),
+      new THREE.MeshStandardMaterial({ map: hienTex }),
+      new THREE.MeshStandardMaterial({ map: hienTex }),
+    ]
+  );
   scene.add(monsterMesh);
 
   milkWaveMesh = new THREE.Mesh(
@@ -1116,7 +1077,6 @@ function initGameScene() {
   monster.x = mp.x; monster.z = mp.z; monster.y = 1.6;
   monster.skillTimer = MILK_COOLDOWN; monster.milkActiveTimer = 0;
 
-  keysTotalEl.textContent = keys.length;
   updateHud();
 }
 
@@ -1140,9 +1100,7 @@ function isBlocked(x, z, footY = 0) {
   for (const p of propColliders) {
     if (!p.blockWalk) continue;
     if (x >= p.minX - 0.35 && x <= p.maxX + 0.35 && z >= p.minZ - 0.35 && z <= p.maxZ + 0.35) {
-      const elev = elevatedProps.find(
-        (e) => e.minX === p.minX && e.maxX === p.maxX && e.minZ === p.minZ && e.maxZ === p.maxZ
-      );
+      const elev = elevatedProps.find((e) => e.minX === p.minX && e.maxX === p.maxX && e.minZ === p.minZ && e.maxZ === p.maxZ);
       if (elev && footY >= elev.topY - 0.28) continue;
       return true;
     }
@@ -1161,7 +1119,6 @@ function triggerMilkSkill() {
   void milkAlert.offsetWidth;
   milkAlert.style.animation = "milkPopFade 1s ease-out forwards";
   setTimeout(() => milkAlert.classList.add("hidden"), 1000);
-
   monster.milkActiveTimer = 5.0;
   monster.milkTickTimer = 0;
   showToast("SigMa Hưng PHUN SỮA! Nhảy lên bàn/tủ/bậc ngay!");
@@ -1169,11 +1126,15 @@ function triggerMilkSkill() {
 
 function updateHud() {
   hpEl.textContent = Math.max(0, Math.ceil(player.hp));
-  keysEl.textContent = player.keysCount;
+  if (keysEl) keysEl.textContent = player.keysCount;
+  const keySlot = document.getElementById("mc-key-slot");
+  if (keySlot) keySlot.classList.toggle("has-key", player.keysCount > 0);
+
   const g = worldToGrid(player.x, player.z);
   const room = getRoomAtGrid(g.r, g.c);
   roomNameEl.textContent = room.name;
   roomIndexEl.textContent = room.id;
+
   if (monster.milkActiveTimer > 0) {
     milkStatusEl.textContent = `🥛 Sóng sữa: ${monster.milkActiveTimer.toFixed(1)}s (-5 HP/s)`;
   } else {
@@ -1197,28 +1158,21 @@ function endGame(won, msg) {
 function update(dt) {
   animClock += dt;
   for (const item of animatedMeshes) {
-    if (item.type === "spin") {
-      item.mesh.rotation.y += dt * 1.6;
-    } else if (item.type === "pulse") {
+    if (item.type === "spin") item.mesh.rotation.y += dt * 1.6;
+    else if (item.type === "pulse") {
       const s = 0.92 + Math.sin(animClock * 4.5) * 0.12;
       item.mesh.scale.set(s, s, s);
     } else if (item.type === "blink") {
       item.mesh.visible = Math.sin(animClock * 7 + (item.offset || 0)) > -0.2;
     }
   }
-
   if (!gameRunning) return;
 
-  if (touchState.openPulse > 0) {
-    touchState.openPulse = Math.max(0, touchState.openPulse - dt);
-  }
-
+  if (touchState.openPulse > 0) touchState.openPulse = Math.max(0, touchState.openPulse - dt);
   if (input["KeyQ"]) player.yaw += 2.2 * dt;
   if (input["KeyE"]) player.yaw -= 2.2 * dt;
 
-  const isSprinting = input["ShiftLeft"] || input["ShiftRight"] || touchState.sprintToggle;
-  const speed = isSprinting ? player.sprintSpeed : player.baseSpeed;
-
+  const speed = (input["ShiftLeft"] || input["ShiftRight"] || touchState.sprintToggle) ? player.sprintSpeed : player.baseSpeed;
   let f = -touchState.moveY;
   let s = touchState.moveX;
   if (input["KeyW"] || input["ArrowUp"]) f += 1;
@@ -1231,25 +1185,15 @@ function update(dt) {
     const len = Math.hypot(f, s);
     f /= len; s /= len;
     const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
-    const dx = (-sin * f + cos * s) * speed * dt;
-    const dz = (-cos * f - sin * s) * speed * dt;
-    moveWithSlide(player, dx, dz, currentFootY);
+    moveWithSlide(player, (-sin * f + cos * s) * speed * dt, (-cos * f - sin * s) * speed * dt, currentFootY);
   }
 
-  const propTop = getPropHeightAt(player.x, player.z);
-  const eyeFloor = PLAYER_EYE_H + propTop;
+  const eyeFloor = PLAYER_EYE_H + getPropHeightAt(player.x, player.z);
   if (player.y > eyeFloor + 0.05) player.grounded = false;
-  if (input["Space"] && player.grounded) {
-    player.vy = 7.6;
-    player.grounded = false;
-  }
+  if (input["Space"] && player.grounded) { player.vy = 7.6; player.grounded = false; }
   player.vy -= 18 * dt;
   player.y += player.vy * dt;
-  if (player.y <= eyeFloor && player.vy <= 0) {
-    player.y = eyeFloor;
-    player.vy = 0;
-    player.grounded = true;
-  }
+  if (player.y <= eyeFloor && player.vy <= 0) { player.y = eyeFloor; player.vy = 0; player.grounded = true; }
 
   camera.position.set(player.x, player.y, player.z);
   camera.rotation.order = "YXZ";
@@ -1260,9 +1204,7 @@ function update(dt) {
     if (k.collected) continue;
     k.holder.rotation.y += dt * 2.5;
     if (Math.hypot(player.x - k.x, player.z - k.z) < 2.2) {
-      k.collected = true;
-      k.holder.visible = false;
-      player.keysCount++;
+      k.collected = true; k.holder.visible = false; player.keysCount++;
       showToast(`Đã nhặt chìa khóa Phòng ${k.roomId}!`);
     }
   }
@@ -1270,8 +1212,7 @@ function update(dt) {
   for (const d of doors) {
     if (d.locked && player.keysCount > 0 && Math.hypot(player.x - d.x, player.z - d.z) < 2.9) {
       if (input["KeyF"] || touchState.openPulse > 0 || Math.hypot(player.x - d.x, player.z - d.z) < 1.95) {
-        d.locked = false;
-        player.keysCount--;
+        d.locked = false; player.keysCount--;
         applyDoorVisualState(d);
         showToast(`Đã mở khóa cửa Phòng ${d.roomId}!`);
       }
@@ -1285,10 +1226,7 @@ function update(dt) {
 
   if (monster.milkActiveTimer <= 0) {
     monster.skillTimer -= dt;
-    if (monster.skillTimer <= 0) {
-      triggerMilkSkill();
-      monster.skillTimer = MILK_COOLDOWN;
-    }
+    if (monster.skillTimer <= 0) { triggerMilkSkill(); monster.skillTimer = MILK_COOLDOWN; }
   }
 
   if (monster.milkActiveTimer > 0) {
@@ -1298,10 +1236,7 @@ function update(dt) {
     if (monster.milkTickTimer >= 1.0) {
       monster.milkTickTimer -= 1.0;
       const onProp = getPropHeightAt(player.x, player.z) >= 0.55 && player.y >= 2.15;
-      if (!onProp) {
-        player.hp -= 5;
-        showToast("Dính sóng sữa! -5 HP (đứng trên bàn/tủ/bậc để né)");
-      }
+      if (!onProp) { player.hp -= 5; showToast("Dính sóng sữa! -5 HP (đứng trên bàn/tủ/bậc để né)"); }
     }
   } else {
     milkWaveMesh.position.y = -5;
@@ -1310,10 +1245,7 @@ function update(dt) {
   const dxm = player.x - monster.x;
   const dzm = player.z - monster.z;
   const distM = Math.hypot(dxm, dzm) || 1;
-  const stepX = (dxm / distM) * monster.speed * dt;
-  const stepZ = (dzm / distM) * monster.speed * dt;
-  moveWithSlide(monster, stepX, stepZ, 0);
-
+  moveWithSlide(monster, (dxm / distM) * monster.speed * dt, (dzm / distM) * monster.speed * dt, 0);
   monsterMesh.position.set(monster.x, monster.y, monster.z);
   monsterMesh.lookAt(player.x, monster.y, player.z);
 
@@ -1340,25 +1272,14 @@ document.getElementById("btn-play").addEventListener("click", async () => {
   initGameScene();
   gameRunning = true;
   lastTime = performance.now();
-  if (isTouchDevice()) {
-    await requestLandscapeLock();
-  } else {
-    requestGamePointerLock();
-  }
+  if (isTouchDevice()) await requestLandscapeLock();
+  else requestGamePointerLock();
   syncRotateHint();
   syncCrosshair();
 });
 
-document.getElementById("btn-try-landscape")?.addEventListener("click", async () => {
-  await requestLandscapeLock();
-  syncRotateHint();
-});
-
-document.getElementById("btn-dismiss-rotate")?.addEventListener("click", () => {
-  dismissRotateHint = true;
-  syncRotateHint();
-});
-
+document.getElementById("btn-try-landscape")?.addEventListener("click", async () => { await requestLandscapeLock(); syncRotateHint(); });
+document.getElementById("btn-dismiss-rotate")?.addEventListener("click", () => { dismissRotateHint = true; syncRotateHint(); });
 document.getElementById("btn-back-menu").addEventListener("click", () => {
   releaseGamePointerLock();
   endScreen.classList.add("hidden");
@@ -1367,23 +1288,18 @@ document.getElementById("btn-back-menu").addEventListener("click", () => {
 
 window.addEventListener("keydown", (e) => { input[e.code] = true; });
 window.addEventListener("keyup", (e) => { input[e.code] = false; });
-
 window.addEventListener("mousedown", (e) => {
   if (!gameRunning || isTouchDevice()) return;
-  if (e.target && e.target.closest("button, .hud-top, .menu-card, #rotate-hint")) return;
-  isDragging = true;
-  prevX = e.clientX;
+  if (e.target && e.target.closest("button, .hud-top, .menu-card, #rotate-hint, #mc-inventory")) return;
+  isDragging = true; prevX = e.clientX;
   if (!pointerLocked) requestGamePointerLock();
 });
-
 window.addEventListener("mouseup", () => { isDragging = false; });
-
 window.addEventListener("mousemove", (e) => {
   if (!gameRunning) return;
   if (pointerLocked) {
-    const sens = 0.0024;
-    player.yaw -= e.movementX * sens;
-    player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch - e.movementY * sens));
+    player.yaw -= e.movementX * 0.0024;
+    player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch - e.movementY * 0.0024));
     return;
   }
   if (!isDragging) return;
@@ -1401,10 +1317,7 @@ window.addEventListener("resize", () => {
 });
 
 window.addEventListener("orientationchange", () => {
-  setTimeout(() => {
-    syncRotateHint();
-    if (previewResizeFn) previewResizeFn();
-  }, 180);
+  setTimeout(() => { syncRotateHint(); if (previewResizeFn) previewResizeFn(); }, 180);
 });
 
 initMonsterPreview();
