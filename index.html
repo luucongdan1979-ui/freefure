@@ -10,65 +10,61 @@
 <body>
   <div id="game-container"></div>
 
-  <!-- Nút âm thanh nổi bật trên Menu -->
-  <button type="button" id="btn-audio-menu" class="audio-toggle-btn menu-audio-btn" aria-label="Bật hoặc tắt âm thanh">
-    🔊 ÂM THANH: BẬT
-  </button>
-
   <div id="menu-screen" class="menu-screen">
-    <div class="ui-panel menu-card">
-      <div class="panel-header">
-        <h1>SIGMA HƯNG</h1>
-      </div>
-      <p class="subtitle">Màn 1 Trường Học • Màn 2 Bệnh Viện Bỏ Hoang</p>
+    <div class="menu-card rivet-panel">
+      <h1>SIGMA HƯNG</h1>
+      <p class="subtitle">Màn 1 Mê Cung 6 Phòng & Màn 2 Bệnh Viện Bỏ Hoang</p>
 
-      <div class="menu-main-actions">
-        <button type="button" id="btn-open-play" class="rivet-btn active">PLAY</button>
-        <button type="button" id="btn-open-monster" class="rivet-btn">MONSTER</button>
+      <!-- Menu chính 2 mục: PLAY và MONSTER -->
+      <div class="menu-tabs main-two-tabs">
+        <button type="button" class="tab-btn rivet-btn active" data-tab="play">PLAY</button>
+        <button type="button" class="tab-btn rivet-btn" data-tab="monster">MONSTER</button>
       </div>
 
-      <!-- Màn hình chọn Màn 1 / Màn 2 + Preview phòng & quái -->
-      <div id="play-stage-panel" class="sub-panel">
+      <div id="tab-play" class="tab-content active">
         <div class="stage-picker">
-          <button type="button" class="rivet-btn stage-btn active" data-stage="1">MÀN 1</button>
-          <button type="button" class="rivet-btn stage-btn" data-stage="2">MÀN 2</button>
+          <button type="button" class="stage-btn rivet-btn active" data-stage="1">MÀN 1</button>
+          <button type="button" class="stage-btn rivet-btn" data-stage="2">MÀN 2</button>
         </div>
 
-        <div id="stage-preview-wrap" class="stage-preview-box" aria-label="Preview căn phòng và quái vật"></div>
-        <p id="stage-desc" class="panel-desc">
-          Preview Màn 1 (Trường Học) và quái vật. Tìm chìa khóa mở cửa, nhảy lên bàn/tủ để né sóng sữa.
-        </p>
+        <p id="stage-desc">Tìm chìa khóa mở cửa, né làn sóng sữa bằng cách nhảy lên bàn/tủ/bậc và đi tới Lối Thoát.</p>
 
-        <div class="play-panel-actions">
-          <button type="button" id="btn-play" class="rivet-btn primary-btn">BẮT ĐẦU MÀN 1</button>
-          <button type="button" id="btn-back-main-menu" class="rivet-btn secondary-btn">QUAY LẠI</button>
+        <div class="room-preview-box">
+          <div class="preview-label" id="room-preview-label">Preview Căn Phòng Màn 1 + Quái</div>
+          <div id="stage-room-preview" class="stage-preview"></div>
         </div>
+
+        <button type="button" id="btn-play" class="btn-primary rivet-btn">Bắt Đầu Màn 1</button>
       </div>
 
-      <!-- Màn hình xem quái vật 3D cắt theo viền hien.png -->
-      <div id="monster-panel" class="sub-panel hidden">
+      <div id="tab-monster" class="tab-content">
+        <div class="preview-label">Quái Vật hien.png (3D Đục Theo Ảnh)</div>
         <div id="monster-3d-preview" class="monster-preview"></div>
-        <p class="panel-desc">Quái vật 3D dựng theo biên dạng thực tế của <code>hien.png</code>.</p>
-        <button type="button" id="btn-back-from-monster" class="rivet-btn secondary-btn">QUAY LẠI</button>
-      </div>
-
-      <div class="panel-footer">
-        <span>MENU</span>
       </div>
     </div>
   </div>
 
+  <!-- Đoạn preview căn phòng + quái vật ngay trước khi điều khiển -->
+  <div id="intro-preview-overlay" class="intro-preview-overlay hidden">
+    <div class="intro-preview-card rivet-panel">
+      <div id="intro-preview-title" class="intro-preview-title">Đang xem trước căn phòng...</div>
+      <div id="intro-preview-canvas-wrap" class="intro-preview-canvas-wrap"></div>
+      <button type="button" id="btn-skip-intro" class="btn-primary rivet-btn">Vào Chơi Ngay</button>
+    </div>
+  </div>
+
   <div id="hud" class="hidden">
+    <!-- Đã bỏ minimap theo yêu cầu, thêm nút âm thanh kiểu đinh tán -->
+    <div class="hud-audio-wrap">
+      <button type="button" id="btn-audio-toggle" class="rivet-square-btn" aria-label="Bật hoặc tắt âm thanh" title="Âm thanh: BẬT">🔊</button>
+    </div>
+
     <div class="hp-bar-wrap" aria-label="Thanh máu">
       <div class="hp-bar-label">HP <span id="hp-val">100</span></div>
       <div class="hp-bar-track">
         <div id="hp-bar-fill" class="hp-bar-fill"></div>
       </div>
     </div>
-
-    <button type="button" id="btn-audio-hud" class="audio-toggle-btn hud-audio-btn" aria-label="Bật hoặc tắt âm thanh">
-      🔊
-    </button>
 
     <!-- Ô chìa khóa viền vuông kiểu Minecraft Inventory -->
     <div id="mc-inventory" class="mc-inventory" aria-label="Ô chìa khóa">
@@ -100,23 +96,18 @@
   <div id="rotate-hint" class="rotate-hint hidden">
     <span>Xoay ngang điện thoại để chơi rõ hơn</span>
     <div class="rotate-actions">
-      <button type="button" id="btn-try-landscape">Xoay ngang</button>
-      <button type="button" id="btn-dismiss-rotate">Bỏ qua</button>
+      <button type="button" id="btn-try-landscape" class="rivet-btn">Xoay ngang</button>
+      <button type="button" id="btn-dismiss-rotate" class="rivet-btn">Bỏ qua</button>
     </div>
   </div>
 
   <div id="end-screen" class="menu-screen hidden">
-    <div class="ui-panel menu-card">
-      <div class="panel-header">
-        <h2 id="end-title">Kết thúc</h2>
-      </div>
-      <p id="end-desc" class="panel-desc"></p>
+    <div class="menu-card rivet-panel">
+      <h2 id="end-title">Kết thúc</h2>
+      <p id="end-desc"></p>
       <div class="end-actions">
-        <button type="button" id="btn-next-stage" class="rivet-btn primary-btn hidden">SANG MÀN 2</button>
-        <button type="button" id="btn-back-menu" class="rivet-btn">VỀ MENU</button>
-      </div>
-      <div class="panel-footer">
-        <span>KẾT QUẢ</span>
+        <button type="button" id="btn-next-stage" class="btn-primary rivet-btn hidden">Sang Màn 2: Bệnh Viện</button>
+        <button type="button" id="btn-back-menu" class="btn-primary rivet-btn">Về Menu</button>
       </div>
     </div>
   </div>
