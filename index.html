@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SigMa Hưng - Màn 1</title>
+  <title>SigMa Hưng - Màn 1 &amp; Màn 2</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/three@0.148.0/build/three.min.js"></script>
 </head>
@@ -13,7 +13,7 @@
   <div id="menu-screen" class="menu-screen">
     <div class="menu-card">
       <h1>SIGMA HƯNG</h1>
-      <p class="subtitle">Màn 1 • Mê Cung 6 Phòng</p>
+      <p class="subtitle">Màn 1: Mê Cung 6 Phòng • Màn 2: Bệnh Viện Bỏ Hoang</p>
 
       <div class="menu-tabs">
         <button type="button" class="tab-btn active" data-tab="play">Chơi</button>
@@ -21,7 +21,11 @@
       </div>
 
       <div id="tab-play" class="tab-content active">
-        <p>Tìm chìa khóa mở cửa, né làn sóng sữa bằng cách nhảy lên bàn/tủ/bậc và đi tới Lối Thoát.</p>
+        <div class="stage-picker" role="group" aria-label="Chọn màn chơi">
+          <button type="button" class="stage-btn active" data-stage="1">Màn 1 • Trường Học</button>
+          <button type="button" class="stage-btn" data-stage="2">Màn 2 • Bệnh Viện</button>
+        </div>
+        <p id="stage-desc">Tìm chìa khóa mở cửa, né làn sóng sữa bằng cách nhảy lên bàn/tủ/bậc và đi tới Lối Thoát.</p>
         <button type="button" id="btn-play" class="btn-primary">Bắt Đầu Màn 1</button>
       </div>
 
@@ -81,7 +85,10 @@
     <div class="menu-card">
       <h2 id="end-title">Kết thúc</h2>
       <p id="end-desc"></p>
-      <button type="button" id="btn-back-menu" class="btn-primary">Về Menu</button>
+      <div class="end-actions">
+        <button type="button" id="btn-next-stage" class="btn-primary hidden">Sang Màn 2 • Bệnh Viện</button>
+        <button type="button" id="btn-back-menu" class="btn-secondary">Về Menu</button>
+      </div>
     </div>
   </div>
 
