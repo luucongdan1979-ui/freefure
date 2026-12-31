@@ -27,11 +27,14 @@ body {
   height: 100%;
 }
 
+/* Xóa hoàn toàn phần HUD chữ cũ nếu còn sót */
 .hud-top,
+.mc-inventory,
 .bottom-hud {
   display: none !important;
 }
 
+/* Menu & End screen */
 .menu-screen {
   position: fixed;
   inset: 0;
@@ -44,7 +47,7 @@ body {
 }
 
 .menu-card {
-  width: min(540px, 100%);
+  width: min(520px, 100%);
   padding: 24px;
   border-radius: 18px;
   background: rgba(15, 23, 42, 0.92);
@@ -88,29 +91,6 @@ body {
   color: #ffffff;
 }
 
-.stage-picker {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.stage-btn {
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  background: #0b1322;
-  color: #cbd5e1;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.stage-btn.active {
-  background: rgba(16, 185, 129, 0.22);
-  border-color: #34d399;
-  color: #ecfdf5;
-}
-
 .tab-content {
   display: none;
 }
@@ -140,24 +120,7 @@ body {
   cursor: pointer;
 }
 
-.btn-secondary {
-  width: 100%;
-  padding: 11px 16px;
-  border-radius: 12px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  background: #1e293b;
-  color: #f8fafc;
-  font-size: 14px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.end-actions {
-  display: grid;
-  gap: 10px;
-  margin-top: 14px;
-}
-
+/* HUD */
 #hud {
   position: fixed;
   inset: 0;
@@ -165,6 +128,7 @@ body {
   pointer-events: none;
 }
 
+/* Minimap góc phải trên cùng */
 .minimap-wrap {
   position: fixed;
   top: 12px;
@@ -182,18 +146,18 @@ body {
   border-radius: 6px;
 }
 
+/* Thanh máu cạnh dưới giữa màn hình (KHÔNG có inventory) */
 .hp-bar-wrap {
   position: fixed;
-  top: 12px;
-  left: 12px;
-  bottom: auto;
-  transform: none;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
   z-index: 26;
-  width: 230px;
+  width: 240px;
   background: #181c22;
   border: 2px solid #090c10;
   border-radius: 8px;
-  padding: 6px 9px;
+  padding: 5px 8px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
 }
 
@@ -220,68 +184,7 @@ body {
   transition: width 0.15s ease;
 }
 
-.mc-inventory {
-  position: fixed;
-  left: 50%;
-  bottom: 16px;
-  top: auto;
-  right: auto;
-  transform: translateX(-50%) scale(1);
-  z-index: 35;
-  width: auto;
-  height: auto;
-  padding: 4px;
-  background: #1f242c;
-  border: 3px solid #0b0e14;
-  border-radius: 8px;
-  overflow: visible;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
-}
-
-.mc-slot {
-  position: relative;
-  width: 58px;
-  height: 58px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #8b8b8b;
-  border-top: 3px solid #373737;
-  border-left: 3px solid #373737;
-  border-right: 3px solid #e5e5e5;
-  border-bottom: 3px solid #e5e5e5;
-  border-radius: 4px;
-  transform: none;
-  overflow: visible;
-}
-
-.mc-slot.has-key {
-  background: linear-gradient(145deg, #a1a1aa, #71717a);
-  box-shadow: 0 0 14px rgba(250, 204, 21, 0.55) inset;
-}
-
-.mc-key-icon {
-  width: 34px;
-  height: 34px;
-  color: rgba(30, 41, 59, 0.35);
-}
-
-.mc-slot.has-key .mc-key-icon {
-  color: #facc15;
-  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.8));
-}
-
-.mc-count {
-  position: absolute;
-  right: 4px;
-  bottom: 2px;
-  font-size: 16px;
-  font-weight: 900;
-  color: #ffffff;
-  text-shadow: 2px 2px 0 #111827;
-  line-height: 1;
-}
-
+/* Crosshair & Toast & Milk Alert */
 .crosshair {
   position: fixed;
   left: 50%;
@@ -327,10 +230,7 @@ body {
   z-index: 30;
 }
 
-.mobile-only {
-  display: none;
-}
-
+/* Joystick trái */
 .joy-zone {
   position: fixed;
   left: 24px;
@@ -358,6 +258,7 @@ body {
   pointer-events: none;
 }
 
+/* Nút điện thoại hình tam giác góc dưới phải */
 .mobile-actions {
   position: fixed;
   right: 22px;
@@ -408,6 +309,7 @@ body {
   color: #1c1917;
 }
 
+/* Gợi ý xoay ngang */
 .rotate-hint {
   position: fixed;
   left: 50%;
@@ -441,6 +343,37 @@ body {
   cursor: pointer;
 }
 
+/* Tối ưu điện thoại ngang */
+@media (hover: none) and (pointer: coarse) {
+  .hp-bar-wrap {
+    width: 170px;
+    bottom: 12px;
+    padding: 4px 6px;
+  }
+
+  .minimap-wrap {
+    transform: scale(0.82);
+    transform-origin: top right;
+  }
+}
+/* Ép bố cục HUD đúng theo ảnh DevTools */
+#hud .hp-bar-wrap {
+  top: 12px !important;
+  left: 12px !important;
+  bottom: auto !important;
+  transform: none !important;
+}
+
+#hud .mc-inventory {
+  display: block !important;
+  left: 50% !important;
+  bottom: 16px !important;
+  transform: translateX(-50%) !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+/* Máy tính: ẩn hẳn nút điện thoại */
 @media (hover: hover) and (pointer: fine) {
   #hud .mobile-only,
   #hud #joy-zone,
@@ -449,26 +382,31 @@ body {
   }
 }
 
+/* Điện thoại / giả lập cảm ứng: hiện nút điện thoại */
 @media (hover: none) and (pointer: coarse) {
-  .mobile-only,
+  #hud .mobile-only,
   #hud #joy-zone,
   #hud .mobile-actions {
     display: block !important;
   }
+}
+#hud #mc-inventory {
+  position: fixed !important;
+  left: 50% !important;
+  bottom: 16px !important;
+  top: auto !important;
+  right: auto !important;
+  transform: translateX(-50%) scale(1) !important;
+  width: auto !important;
+  height: auto !important;
+  padding: 4px !important;
+  overflow: visible !important;
+  z-index: 35 !important;
+}
 
-  .hp-bar-wrap {
-    width: 175px;
-    top: 10px;
-    left: 10px;
-    padding: 5px 7px;
-  }
-
-  .minimap-wrap {
-    transform: scale(0.82);
-    transform-origin: top right;
-  }
-
-  .mc-inventory {
-    bottom: 12px;
-  }
+#hud #mc-key-slot {
+  width: 58px !important;
+  height: 58px !important;
+  transform: none !important;
+  overflow: visible !important;
 }
